@@ -1,0 +1,2802 @@
+<!DOCTYPE html>
+<html lang="id" class="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BADAK KGB - BRMP Banten</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      body * {
+        visibility: hidden;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #sk-printable-area, #sk-printable-area * {
+        visibility: visible;
+      }
+      #sk-printable-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased m-0 p-0">
+  <!-- ROOT UTAMA APLIKASI -->
+  <div id="badak-app"></div>
+  <!-- ROOT MODAL DIALOG -->
+  <div id="badak-modal-root"></div>
+  <!-- ROOT NOTIFIKASI TOAST -->
+  <div id="badak-toast-root"></div>
+
+  <!-- =========================================================================
+       MODUL 1: KONSTANTA REGULASI GAJI (PP 5/2024 & PERPRES 11/2024) & UTILITAS
+       ========================================================================= -->
+  <script>
+    (function () {
+      const GOLONGAN_LIST = [
+        { code: 'I/a', pangkat: 'Juru Muda' },
+        { code: 'I/b', pangkat: 'Juru Muda Tingkat I' },
+        { code: 'I/c', pangkat: 'Juru' },
+        { code: 'I/d', pangkat: 'Juru Tingkat I' },
+        { code: 'II/a', pangkat: 'Pengatur Muda' },
+        { code: 'II/b', pangkat: 'Pengatur Muda Tingkat I' },
+        { code: 'II/c', pangkat: 'Pengatur' },
+        { code: 'II/d', pangkat: 'Pengatur Tingkat I' },
+        { code: 'III/a', pangkat: 'Penata Muda' },
+        { code: 'III/b', pangkat: 'Penata Muda Tingkat I' },
+        { code: 'III/c', pangkat: 'Penata' },
+        { code: 'III/d', pangkat: 'Penata Tingkat I' },
+        { code: 'IV/a', pangkat: 'Pembina' },
+        { code: 'IV/b', pangkat: 'Pembina Tingkat I' },
+        { code: 'IV/c', pangkat: 'Pembina Utama Muda' },
+        { code: 'IV/d', pangkat: 'Pembina Utama Madya' },
+        { code: 'IV/e', pangkat: 'Pembina Utama' }
+      ];
+
+      const GOLONGAN_PPPK_LIST = [
+        { code: 'I', pangkat: 'PPPK Golongan I (SD/Sederajat)' },
+        { code: 'II', pangkat: 'PPPK Golongan II' },
+        { code: 'III', pangkat: 'PPPK Golongan III' },
+        { code: 'IV', pangkat: 'PPPK Golongan IV (SMP/Sederajat)' },
+        { code: 'V', pangkat: 'PPPK Golongan V (SMA/SMK/D-I)' },
+        { code: 'VI', pangkat: 'PPPK Golongan VI (D-II)' },
+        { code: 'VII', pangkat: 'PPPK Golongan VII (D-III / Terampil)' },
+        { code: 'VIII', pangkat: 'PPPK Golongan VIII' },
+        { code: 'IX', pangkat: 'PPPK Golongan IX (S-1/D-IV Ahli Pertama)' },
+        { code: 'X', pangkat: 'PPPK Golongan X (S-2 Ahli Pertama / Ahli Muda)' },
+        { code: 'XI', pangkat: 'PPPK Golongan XI (S-3 / Ahli Muda)' },
+        { code: 'XII', pangkat: 'PPPK Golongan XII (Ahli Madya)' },
+        { code: 'XIII', pangkat: 'PPPK Golongan XIII' },
+        { code: 'XIV', pangkat: 'PPPK Golongan XIV' },
+        { code: 'XV', pangkat: 'PPPK Golongan XV' },
+        { code: 'XVI', pangkat: 'PPPK Golongan XVI' },
+        { code: 'XVII', pangkat: 'PPPK Golongan XVII (Ahli Utama)' }
+      ];
+
+      const PNS_TO_PPPK_GOL_MAP = {
+        'I/a': 'I', 'I/b': 'II', 'I/c': 'III', 'I/d': 'IV',
+        'II/a': 'V', 'II/b': 'VI', 'II/c': 'VII', 'II/d': 'VIII',
+        'III/a': 'IX', 'III/b': 'X', 'III/c': 'XI', 'III/d': 'XII',
+        'IV/a': 'XIII', 'IV/b': 'XIV', 'IV/c': 'XV', 'IV/d': 'XVI', 'IV/e': 'XVII'
+      };
+
+      const PPPK_TO_PNS_GOL_MAP = Object.fromEntries(
+        Object.entries(PNS_TO_PPPK_GOL_MAP).map(function (pair) {
+          return [pair[1], pair[0]];
+        })
+      );
+
+      const PP5_2024_TABLE = {
+        'I/a': { 0: 1685700, 2: 1738800, 4: 1793500, 6: 1850000, 8: 1908300, 10: 1968400, 12: 2030400, 14: 2094300, 16: 2160300, 18: 2228300, 20: 2298500, 22: 2370900, 24: 2445500, 26: 2522600 },
+        'I/b': { 3: 1840800, 5: 1898800, 7: 1958600, 9: 2020300, 11: 2083900, 13: 2149600, 15: 2217300, 17: 2287100, 19: 2359100, 21: 2433400, 23: 2510100, 25: 2589100, 27: 2670700 },
+        'I/c': { 3: 1918700, 5: 1979100, 7: 2041500, 9: 2105800, 11: 2172100, 13: 2240500, 15: 2311100, 17: 2383900, 19: 2458900, 21: 2536400, 23: 2616300, 25: 2698700, 27: 2783700 },
+        'I/d': { 3: 1999900, 5: 2062900, 7: 2127800, 9: 2194800, 11: 2264000, 13: 2335300, 15: 2408800, 17: 2484700, 19: 2562900, 21: 2643700, 23: 2726900, 25: 2812800, 27: 2901400 },
+        'II/a': { 0: 2184000, 1: 2218400, 3: 2288200, 5: 2360300, 7: 2434700, 9: 2511300, 11: 2590500, 13: 2672000, 15: 2756200, 17: 2843000, 19: 2932500, 21: 3024900, 23: 3120100, 25: 3218400, 27: 3319800, 29: 3424300, 31: 3532200, 33: 3643400 },
+        'II/b': { 3: 2385000, 5: 2460100, 7: 2537600, 9: 2617500, 11: 2700000, 13: 2785000, 15: 2872700, 17: 2963200, 19: 3056500, 21: 3152800, 23: 3252100, 25: 3354500, 27: 3460200, 29: 3569200, 31: 3681600, 33: 3797500 },
+        'II/c': { 3: 2485900, 5: 2564200, 7: 2645000, 9: 2728300, 11: 2814200, 13: 2902800, 15: 2994300, 17: 3088600, 19: 3185900, 21: 3286200, 23: 3389700, 25: 3496400, 27: 3606500, 29: 3720100, 31: 3837300, 33: 3958200 },
+        'II/d': { 3: 2591100, 5: 2672700, 7: 2756800, 9: 2843700, 11: 2933200, 13: 3025600, 15: 3120900, 17: 3219200, 19: 3320600, 21: 3425200, 23: 3533100, 25: 3644300, 27: 3759100, 29: 3877500, 31: 3999600, 33: 4125600 },
+        'III/a': { 0: 2785700, 2: 2873500, 4: 2964000, 6: 3057300, 8: 3153600, 10: 3252900, 12: 3355400, 14: 3461100, 16: 3570100, 18: 3682500, 20: 3798500, 22: 3918100, 24: 4041500, 26: 4168800, 28: 4300100, 30: 4435500, 32: 4575200 },
+        'III/b': { 0: 2903600, 2: 2995000, 4: 3089300, 6: 3186600, 8: 3287000, 10: 3390500, 12: 3497300, 14: 3607500, 16: 3721100, 18: 3838300, 20: 3959200, 22: 4083900, 24: 4212500, 26: 4345100, 28: 4482000, 30: 4623200, 32: 4768800 },
+        'III/c': { 0: 3026400, 2: 3121700, 4: 3220000, 6: 3321400, 8: 3426000, 10: 3533900, 12: 3645200, 14: 3760100, 16: 3878500, 18: 4000600, 20: 4126600, 22: 4256600, 24: 4390700, 26: 4528900, 28: 4671600, 30: 4818700, 32: 4970500 },
+        'III/d': { 0: 3154400, 2: 3253700, 4: 3356200, 6: 3461900, 8: 3571000, 10: 3683400, 12: 3799400, 14: 3919100, 16: 4042500, 18: 4169900, 20: 4301200, 22: 4436700, 24: 4576400, 26: 4720500, 28: 4869200, 30: 5022500, 32: 5180700 },
+        'IV/a': { 0: 3287800, 2: 3391300, 4: 3498100, 6: 3608300, 8: 3722000, 10: 3839200, 12: 3960100, 14: 4084800, 16: 4213500, 18: 4346200, 20: 4483100, 22: 4624300, 24: 4770000, 26: 4920200, 28: 5075200, 30: 5235000, 32: 5399900 },
+        'IV/b': { 0: 3426900, 2: 3534800, 4: 3646100, 6: 3761000, 8: 3879500, 10: 4001600, 12: 4127700, 14: 4257700, 16: 4391800, 18: 4530100, 20: 4672800, 22: 4819900, 24: 4971700, 26: 5128300, 28: 5289800, 30: 5456400, 32: 5628300 },
+        'IV/c': { 0: 3571900, 2: 3684400, 4: 3800400, 6: 3920100, 8: 4043600, 10: 4170900, 12: 4302300, 14: 4437800, 16: 4577600, 18: 4721700, 20: 4870400, 22: 5023800, 24: 5182000, 26: 5345200, 28: 5513600, 30: 5687200, 32: 5866400 },
+        'IV/d': { 0: 3723000, 2: 3840200, 4: 3961200, 6: 4085900, 8: 4214600, 10: 4347300, 12: 4484300, 14: 4625500, 16: 4771200, 18: 4921400, 20: 5076400, 22: 5236300, 24: 5401200, 26: 5571400, 28: 5746800, 30: 5927800, 32: 6114500 },
+        'IV/e': { 0: 3880400, 2: 4002600, 4: 4128700, 6: 4258700, 8: 4392800, 10: 4531200, 12: 4673900, 14: 4821100, 16: 4972900, 18: 5129600, 20: 5291200, 22: 5457800, 24: 5629700, 26: 5807000, 28: 5989900, 30: 6178600, 32: 6373200 }
+      };
+
+      const PERPRES11_2024_TABLE = {
+        'I': { 0: 1938500, 2: 1999500, 4: 2062500, 6: 2127500, 8: 2194500, 10: 2263600, 12: 2334900, 14: 2408400, 16: 2484300, 18: 2562500, 20: 2643200, 22: 2726500, 24: 2812400, 26: 2900900 },
+        'II': { 3: 2116900, 5: 2183600, 7: 2252400, 9: 2323300, 11: 2396500, 13: 2472000, 15: 2549800, 17: 2630100, 19: 2713000, 21: 2798400, 23: 2886600, 25: 2977500, 27: 3071200 },
+        'III': { 3: 2206500, 5: 2276000, 7: 2347700, 9: 2421600, 11: 2497900, 13: 2576500, 15: 2657700, 17: 2741400, 19: 2827700, 21: 2916800, 23: 3008700, 25: 3103400, 27: 3201200 },
+        'IV': { 3: 2299800, 5: 2372300, 7: 2447000, 9: 2524000, 11: 2603500, 13: 2685500, 15: 2770100, 17: 2857400, 19: 2947400, 21: 3040200, 23: 3135900, 25: 3234700, 27: 3336600 },
+        'V': { 0: 2511500, 1: 2551100, 3: 2631400, 5: 2714300, 7: 2799800, 9: 2888000, 11: 2978900, 13: 3072800, 15: 3169500, 17: 3269400, 19: 3372300, 21: 3478500, 23: 3588100, 25: 3701100, 27: 3817700, 29: 3937900, 31: 4061900, 33: 4189900 },
+        'VI': { 3: 2742800, 5: 2829100, 7: 2918200, 9: 3010100, 11: 3105000, 13: 3202700, 15: 3303600, 17: 3407700, 19: 3515000, 21: 3625700, 23: 3739900, 25: 3857700, 27: 3979200, 29: 4104500, 31: 4233800, 33: 4367100 },
+        'VII': { 3: 2858800, 5: 2948800, 7: 3041700, 9: 3137500, 11: 3236300, 13: 3338200, 15: 3443400, 17: 3551800, 19: 3663700, 21: 3779100, 23: 3898100, 25: 4020800, 27: 4147500, 29: 4278100, 31: 4412800, 33: 4551800 },
+        'VIII': { 3: 2979700, 5: 3073500, 7: 3170300, 9: 3270200, 11: 3373200, 13: 3479400, 15: 3589000, 17: 3702000, 19: 3818600, 21: 3938900, 23: 4063000, 25: 4190900, 27: 4322900, 29: 4459100, 31: 4599500, 33: 4744400 },
+        'IX': { 0: 3203600, 2: 3304400, 4: 3408500, 6: 3515900, 8: 3626600, 10: 3740800, 12: 3858600, 14: 3980200, 16: 4105500, 18: 4234800, 20: 4368200, 22: 4505800, 24: 4647700, 26: 4794100, 28: 4945100, 30: 5100800, 32: 5261500 },
+        'X': { 0: 3339100, 2: 3444200, 4: 3552700, 6: 3664600, 8: 3780000, 10: 3899100, 12: 4021900, 14: 4148500, 16: 4279200, 18: 4414000, 20: 4553000, 22: 4696400, 24: 4844300, 26: 4996900, 28: 5154200, 30: 5316600, 32: 5484000 },
+        'XI': { 0: 3480300, 2: 3589900, 4: 3703000, 6: 3819600, 8: 3939900, 10: 4064000, 12: 4192000, 14: 4324000, 16: 4460200, 18: 4600700, 20: 4745600, 22: 4895000, 24: 5049200, 26: 5208200, 28: 5372300, 30: 5541500, 32: 5716000 },
+        'XII': { 0: 3627500, 2: 3741800, 4: 3859600, 6: 3981200, 8: 4106600, 10: 4235900, 12: 4369300, 14: 4506900, 16: 4648900, 18: 4795300, 20: 4946300, 22: 5102100, 24: 5262800, 26: 5428500, 28: 5599500, 30: 5775900, 32: 5957800 },
+        'XIII': { 0: 3781000, 2: 3900000, 4: 4022900, 6: 4149600, 8: 4280300, 10: 4415100, 12: 4554100, 14: 4697600, 16: 4845500, 18: 4998100, 20: 5155500, 22: 5317900, 24: 5485400, 26: 5658200, 28: 5836400, 30: 6020200, 32: 6209800 },
+        'XIV': { 0: 3940900, 2: 4065000, 4: 4193000, 6: 4325100, 8: 4461300, 10: 4601800, 12: 4746800, 14: 4896300, 16: 5050500, 18: 5209500, 20: 5373600, 22: 5542900, 24: 5717400, 26: 5897500, 28: 6083200, 30: 6274800, 32: 6472500 },
+        'XV': { 0: 4107600, 2: 4237000, 4: 4370400, 6: 4508100, 8: 4650000, 10: 4796500, 12: 4947600, 14: 5103400, 16: 5264100, 18: 5429900, 20: 5600900, 22: 5777300, 24: 5959300, 26: 6147000, 28: 6340600, 30: 6540300, 32: 6746200 },
+        'XVI': { 0: 4281400, 2: 4416200, 4: 4555300, 6: 4698700, 8: 4846700, 10: 4999400, 12: 5156800, 14: 5319300, 16: 5486800, 18: 5659600, 20: 5837800, 22: 6021700, 24: 6211400, 26: 6407000, 28: 6608800, 30: 6816900, 32: 7031600 },
+        'XVII': { 0: 4462500, 2: 4603000, 4: 4748000, 6: 4897500, 8: 5051800, 10: 5210900, 12: 5375000, 14: 5544300, 16: 5718900, 18: 5899000, 20: 6084800, 22: 6276400, 24: 6474100, 26: 6678000, 28: 6888300, 30: 7105300, 32: 7329000 }
+      };
+
+      function escHtml(str) {
+        return String(str === null || str === undefined ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeInt(val, fallback) {
+        const def = fallback !== undefined ? fallback : 0;
+        if (val === null || val === undefined || val === '') return def;
+        const n = Number(val);
+        return Number.isFinite(n) ? Math.floor(n) : def;
+      }
+
+      function normalizeGolonganByJenis(golongan, jenisPegawai) {
+        const cleanGol = String(golongan || '').trim();
+        if (jenisPegawai === 'PPPK') {
+          if (PERPRES11_2024_TABLE[cleanGol]) return cleanGol;
+          if (PNS_TO_PPPK_GOL_MAP[cleanGol]) return PNS_TO_PPPK_GOL_MAP[cleanGol];
+          return 'IX';
+        }
+        if (PP5_2024_TABLE[cleanGol]) return cleanGol;
+        if (PPPK_TO_PNS_GOL_MAP[cleanGol]) return PPPK_TO_PNS_GOL_MAP[cleanGol];
+        return 'III/a';
+      }
+
+      function getPangkatByGolAndJenis(golongan, jenisPegawai) {
+        const normGol = normalizeGolonganByJenis(golongan, jenisPegawai);
+        if (jenisPegawai === 'PPPK') {
+          const found = GOLONGAN_PPPK_LIST.find(function (g) { return g.code === normGol; });
+          return found ? found.pangkat : 'PPPK Golongan ' + normGol;
+        }
+        const found = GOLONGAN_LIST.find(function (g) { return g.code === normGol; });
+        return found ? found.pangkat : 'Penata Muda';
+      }
+
+      function getSalaryByGolAndMKG(golongan, mkgTahun, jenisPegawai) {
+        const isPppk = String(jenisPegawai || 'PNS').toUpperCase() === 'PPPK';
+        const normGol = normalizeGolonganByJenis(golongan, isPppk ? 'PPPK' : 'PNS');
+        const sourceTable = isPppk ? PERPRES11_2024_TABLE : PP5_2024_TABLE;
+        const golData = sourceTable[normGol];
+        if (!golData) return 0;
+        const mkg = Number(mkgTahun) || 0;
+        if (golData[mkg] !== undefined) return golData[mkg];
+        const availableMKGs = Object.keys(golData).map(Number).sort(function (a, b) { return a - b; });
+        if (mkg <= availableMKGs[0]) return golData[availableMKGs[0]];
+        if (mkg >= availableMKGs[availableMKGs.length - 1]) return golData[availableMKGs[availableMKGs.length - 1]];
+        let matched = availableMKGs[0];
+        for (let i = 0; i < availableMKGs.length; i++) {
+          if (availableMKGs[i] <= mkg) matched = availableMKGs[i];
+        }
+        return golData[matched];
+      }
+
+      function formatRupiah(num) {
+        const n = Number(num) || 0;
+        return new Intl.NumberFormat('id-ID', {
+          style: 'currency',
+          currency: 'IDR',
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0
+        }).format(n);
+      }
+
+      function angkaKeTerbilang(nilai) {
+        const angka = Math.abs(Math.floor(Number(nilai) || 0));
+        const huruf = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+        function konversi(n) {
+          if (n < 12) return huruf[n];
+          if (n < 20) return konversi(n - 10) + ' Belas';
+          if (n < 100) return (konversi(Math.floor(n / 10)) + ' Puluh ' + konversi(n % 10)).trim();
+          if (n < 200) return ('Seratus ' + konversi(n - 100)).trim();
+          if (n < 1000) return (konversi(Math.floor(n / 100)) + ' Ratus ' + konversi(n % 100)).trim();
+          if (n < 2000) return ('Seribu ' + konversi(n - 1000)).trim();
+          if (n < 1000000) return (konversi(Math.floor(n / 1000)) + ' Ribu ' + konversi(n % 1000)).trim();
+          if (n < 1000000000) return (konversi(Math.floor(n / 1000000)) + ' Juta ' + konversi(n % 1000000)).trim();
+          if (n < 1000000000000) return (konversi(Math.floor(n / 1000000000)) + ' Miliar ' + konversi(n % 1000000000)).trim();
+          return '';
+        }
+        if (angka === 0) return 'Nol Rupiah';
+        return konversi(angka).replace(/\s+/g, ' ').trim() + ' Rupiah';
+      }
+
+      function normalizeDateToYMD(dateInput) {
+        if (!dateInput) return '';
+        const raw = String(dateInput).trim();
+        if (!raw || raw === '-') return '';
+        const cleanStr = raw.includes('T') && /^\d{4}-\d{2}-\d{2}T/.test(raw) ? raw.split('T')[0] : raw;
+        if (cleanStr.includes('/') || cleanStr.includes('-')) {
+          const sep = cleanStr.includes('/') ? '/' : '-';
+          const parts = cleanStr.split(sep).map(function (p) { return Number(p.trim()); });
+          if (parts.length === 3 && parts.every(function (n) { return !Number.isNaN(n) && n > 0; })) {
+            let y, m, d;
+            if (parts[0] > 1900) {
+              y = parts[0]; m = parts[1]; d = parts[2];
+            } else if (parts[2] > 1900) {
+              y = parts[2];
+              if (parts[0] > 12) { d = parts[0]; m = parts[1]; }
+              else if (parts[1] > 12) { m = parts[0]; d = parts[1]; }
+              else { m = parts[0]; d = parts[1]; }
+            }
+            if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+              return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            }
+          }
+        }
+        const bulanIndo = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+        const words = cleanStr.toLowerCase().split(/\s+/);
+        if (words.length === 3) {
+          const dNum = Number(words[0]);
+          const mIdx = bulanIndo.indexOf(words[1]);
+          const yNum = Number(words[2]);
+          if (dNum >= 1 && dNum <= 31 && mIdx !== -1 && yNum > 1900) {
+            return yNum + '-' + String(mIdx + 1).padStart(2, '0') + '-' + String(dNum).padStart(2, '0');
+          }
+        }
+        return cleanStr;
+      }
+
+      function formatTanggalIndo(dateStr) {
+        if (!dateStr) return '-';
+        try {
+          const normalized = normalizeDateToYMD(dateStr);
+          const parts = normalized.split('-').map(Number);
+          const y = parts[0], m = parts[1], d = parts[2];
+          if (!y || !m || !d) return dateStr;
+          const bulanIndo = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+          return d + ' ' + bulanIndo[m - 1] + ' ' + y;
+        } catch (e) {
+          return dateStr;
+        }
+      }
+
+      function addTwoYearsDate(dateStr) {
+        if (!dateStr) return '2026-12-01';
+        try {
+          const normalized = normalizeDateToYMD(dateStr);
+          const parts = normalized.split('-').map(Number);
+          if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return dateStr;
+          return (parts[0] + 2) + '-' + String(parts[1]).padStart(2, '0') + '-' + String(parts[2]).padStart(2, '0');
+        } catch (e) {
+          return dateStr;
+        }
+      }
+
+      function addMonthsToDate(dateStr, monthsToAdd) {
+        if (!dateStr) return '2026-12-01';
+        try {
+          const normalized = normalizeDateToYMD(dateStr);
+          const parts = normalized.split('-').map(Number);
+          if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return dateStr;
+          const totalMonths = parts[0] * 12 + (parts[1] - 1) + (Number(monthsToAdd) || 0);
+          const newYear = Math.floor(totalMonths / 12);
+          const newMonth = (totalMonths % 12) + 1;
+          return newYear + '-' + String(newMonth).padStart(2, '0') + '-' + String(parts[2]).padStart(2, '0');
+        } catch (e) {
+          return dateStr;
+        }
+      }
+
+      function calculateNextKgbDetails(opts) {
+        const isPppk = String(opts.jenisPegawai || 'PNS').toUpperCase() === 'PPPK';
+        const normJenis = isPppk ? 'PPPK' : 'PNS';
+        const normGol = normalizeGolonganByJenis(opts.golongan, normJenis);
+        const sourceTable = isPppk ? PERPRES11_2024_TABLE : PP5_2024_TABLE;
+        const golData = sourceTable[normGol] || {};
+
+        const oldYears = Math.max(0, Number(opts.mkgLamaTahun) || 0);
+        const oldMonths = Math.max(0, Math.min(11, Number(opts.mkgLamaBulan) || 0));
+        const totalOldMonths = oldYears * 12 + oldMonths;
+
+        const availableMKGs = Object.keys(golData).map(Number).sort(function (a, b) { return a - b; });
+        let targetMkgTahun = oldYears + 2;
+        let deltaMonths = 24 - oldMonths;
+
+        const nextStepYear = availableMKGs.find(function (yr) { return yr * 12 > totalOldMonths; });
+        if (nextStepYear !== undefined) {
+          const diff = nextStepYear * 12 - totalOldMonths;
+          if (diff <= 24) {
+            targetMkgTahun = nextStepYear;
+            deltaMonths = diff;
+          } else {
+            targetMkgTahun = Math.floor((totalOldMonths + 24) / 12);
+            deltaMonths = targetMkgTahun * 12 - totalOldMonths;
+          }
+        } else {
+          targetMkgTahun = oldMonths > 0 ? oldYears + 1 : oldYears + 2;
+          deltaMonths = targetMkgTahun * 12 - totalOldMonths;
+        }
+
+        const normTmtLama = normalizeDateToYMD(opts.tmtKgbLama) || opts.tmtKgbLama;
+        const tmtKgbBaru = normTmtLama ? addMonthsToDate(normTmtLama, deltaMonths) : '';
+        const tmtKgbBerikutnya = tmtKgbBaru ? addTwoYearsDate(tmtKgbBaru) : '';
+        const gajiBaru = getSalaryByGolAndMKG(normGol, targetMkgTahun, normJenis);
+
+        return {
+          mkgBaruTahun: targetMkgTahun,
+          mkgBaruBulan: 0,
+          deltaMonths: deltaMonths,
+          tmtKgbBaru: tmtKgbBaru,
+          tmtKgbBerikutnya: tmtKgbBerikutnya,
+          gajiBaru: gajiBaru
+        };
+      }
+
+      function getDefaultSkDefaults() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return {
+          nomorSk: 'B-****/KP.270/H.25/' + mm + '/' + yyyy,
+          tanggalSk: yyyy + '-' + mm + '-' + dd
+        };
+      }
+
+      window.BADAK_UTILS = {
+        GOLONGAN_LIST: GOLONGAN_LIST,
+        GOLONGAN_PPPK_LIST: GOLONGAN_PPPK_LIST,
+        PP5_2024_TABLE: PP5_2024_TABLE,
+        PERPRES11_2024_TABLE: PERPRES11_2024_TABLE,
+        escHtml: escHtml,
+        safeInt: safeInt,
+        normalizeGolonganByJenis: normalizeGolonganByJenis,
+        getPangkatByGolAndJenis: getPangkatByGolAndJenis,
+        getSalaryByGolAndMKG: getSalaryByGolAndMKG,
+        formatRupiah: formatRupiah,
+        angkaKeTerbilang: angkaKeTerbilang,
+        normalizeDateToYMD: normalizeDateToYMD,
+        formatTanggalIndo: formatTanggalIndo,
+        addTwoYearsDate: addTwoYearsDate,
+        addMonthsToDate: addMonthsToDate,
+        calculateNextKgbDetails: calculateNextKgbDetails,
+        getDefaultSkDefaults: getDefaultSkDefaults
+      };
+    })();
+  </script>
+
+  <!-- =========================================================================
+       MODUL 2: STATE GLOBAL, SINKRONISASI GOOGLE SHEETS & API MODUL PLUG-IN
+       ========================================================================= -->
+  <script>
+    (function () {
+      const U = window.BADAK_UTILS;
+
+      const DEFAULT_WEBHOOK_URL =
+        'https://script.google.com/macros/s/AKfycbzpIlSos5blpGFsWhZ-jH8mZNGyaLIqzRaWBOM8jgxxAi-wFkjySLN1vcme4z7ETXHGCA/exec';
+
+      const INITIAL_PEGAWAI = [
+        {
+          id: 'PNS-001',
+          nip: '198604122010011014',
+          nama: 'Dr. Hendra Wijaya, S.Kom., M.T.',
+          jenisPegawai: 'PNS',
+          ttl: 'Bandung, 12 April 1986',
+          pangkat: 'Pembina',
+          golongan: 'IV/a',
+          jabatan: 'Kepala Bidang Sistem Informasi Kepegawaian',
+          unitKerja: 'Badan Kepegawaian dan Pengembangan SDM',
+          mkgTahun: 16,
+          mkgBulan: 0,
+          gajiLama: 4213500,
+          noSkLama: '822.4/118/BKPSDM/2024',
+          tglSkLama: '2024-10-15',
+          tmtKgbLama: '2024-12-01',
+          pejabatSkLama: 'Kepala BKPSDM',
+          karpeg: 'G. 140882'
+        }
+      ];
+
+      const INITIAL_HISTORY = [
+        {
+          id: 'HIST-001',
+          timestamp: '2026-11-10 09:15:22',
+          nomorSk: '822.3/001/KGB-BKPSDM/XI/2026',
+          tanggalSk: '2026-11-10',
+          nip: '198908232014022003',
+          karpeg: 'H. 204911',
+          nama: 'Siti Nurhaliza Putri, S.E., M.Ak.',
+          jenisPegawai: 'PNS',
+          ttl: 'Yogyakarta, 23 Agustus 1989',
+          pangkat: 'Penata Tingkat I',
+          golongan: 'III/d',
+          jabatan: 'Analis Keuangan Pusat dan Daerah Ahli Muda',
+          unitKerja: 'Badan Pengelolaan Keuangan dan Aset Daerah',
+          gajiLama: 3799400,
+          noSkLama: '822.3/094/BPKAD/2024',
+          tglSkLama: '2024-10-20',
+          tmtKgbLama: '2024-12-01',
+          pejabatSkLama: 'Kepala BKPSDM',
+          mkgLamaTahun: 12,
+          mkgLamaBulan: 0,
+          gajiBaru: 3919100,
+          terbilangBaru: 'Tiga Juta Sembilan Ratus Sembilan Belas Ribu Seratus Rupiah',
+          mkgBaruTahun: 14,
+          mkgBaruBulan: 0,
+          tmtKgbBaru: '2026-12-01',
+          tmtKgbBerikutnya: '2028-12-01',
+          pejabatNama: 'Andry Polos, S.Kom., M.Si.',
+          pejabatNip: '198111062009101004',
+          pejabatPangkat: 'Pembina (IV/a)',
+          pejabatJabatan: 'Kepala Balai Besar Penerapan Modernisasi Pertanian Banten',
+          kotaPenetapan: 'Serang',
+          syncStatus: 'Tersimpan di Sheet History'
+        }
+      ];
+
+      const DEFAULT_INSTANSI = {
+        logoUrl: 'https://pertanian.go.id/assets/img/logo.png',
+        pemerintah: 'KEMENTERIAN PERTANIAN',
+        unitInduk: 'BADAN PERAKITAN DAN MODERNISASI PERTANIAN',
+        unitkERJA: 'BALAI BESAR PENERAPAN MODERNISASI PERTANIAN BANTEN',
+        alamat: 'Jl. Ciptayasa Km. 01 Kec. Ciruas, Kab. Serang, Banten 42182',
+        teleponFax: 'TELEPON (0254) 281055, FAX (0254) 282507',
+        telepon: 'WEBSITE : banten.brmp.pertanian.go.id      e-mail : brmp.banten@pertanian.go.id',
+        kota: 'Serang',
+        pejabatNama: 'Andry Polos, S.Kom., M.Si.',
+        pejabatNip: '198111062009101004',
+        pejabatPangkat: 'Pembina (IV/a)',
+        pejabatJabatan: 'Kepala Balai Besar Penerapan Modernisasi Pertanian Banten',
+        tembusan: [
+          'Kepala Badan Pemeriksa Keuangan di Jakarta',
+          'Kepala Badan Kepegawaian Negara\nu.p. Deputi Tata Usaha Kepegawaian BKN di Jakarta',
+          'Kepala Badan Perakitan dan Modernisasi Pertanian di Jakarta',
+          'Kepala Biro Organisasi dan SDM Aparatur Kementerian Pertanian di Jakarta',
+          'Pembuat Daftar Gaji BRMP Banten'
+        ]
+      };
+
+      const GOOGLE_APPS_SCRIPT_CODE =
+        '// GOOGLE APPS SCRIPT (Code.gs) - DATABASE_KGB_BRMP_BANTEN (25 KOLOM HISTORY A-Y)\n' +
+        'function setupFormatSpreadsheetKGB() {\n' +
+        '  var ss = SpreadsheetApp.getActiveSpreadsheet();\n' +
+        '  var shHistory = ss.getSheetByName(\'History\') || ss.insertSheet(\'History\');\n' +
+        '  var headersHistory = [[\n' +
+        '    \'Timestamp\', \'Nomor SK KGB\', \'Tanggal SK\', \'NIP\', \'Nama Pegawai\', \'Jenis Pegawai\',\n' +
+        '    \'Pangkat\', \'Golongan\', \'Jabatan\', \'Unit Kerja\', \'Gaji Pokok Lama\',\n' +
+        '    \'Gaji Pokok Baru\', \'Terbilang Gaji Baru\', \'MKG Baru (Tahun)\', \'MKG Baru (Bulan)\',\n' +
+        '    \'TMT KGB Baru\', \'TMT KGB Berikutnya\', \'Pejabat Penandatangan\',\n' +
+        '    \'Pejabat SK Lama\', \'No SK Lama\', \'Tgl SK Lama\', \'TMT Gaji Lama\',\n' +
+        '    \'MKG Lama (Tahun)\', \'MKG Lama (Bulan)\', \'Karpeg\'\n' +
+        '  ]];\n' +
+        '  shHistory.getRange(1, 1, 1, headersHistory[0].length)\n' +
+        '    .setValues(headersHistory).setBackground(\'#065f46\').setFontColor(\'#ffffff\').setFontWeight(\'bold\');\n' +
+        '  shHistory.setFrozenRows(1);\n' +
+        '}\n\n' +
+        'function doGet(e) {\n' +
+        '  var ss = SpreadsheetApp.getActiveSpreadsheet();\n' +
+        '  var shPegawai = ss.getSheetByName(\'Data_Pegawai\');\n' +
+        '  var shHistory = ss.getSheetByName(\'History\');\n' +
+        '  var pegawaiData = [];\n' +
+        '  if (shPegawai && shPegawai.getLastRow() > 1) {\n' +
+        '    var allValues = shPegawai.getDataRange().getDisplayValues();\n' +
+        '    var headers = allValues[0] || [];\n' +
+        '    var karpegColIdx = 15;\n' +
+        '    for (var c = 0; c < headers.length; c++) {\n' +
+        '      if (String(headers[c]).toLowerCase().trim().indexOf(\'karpeg\') !== -1) { karpegColIdx = c; break; }\n' +
+        '    }\n' +
+        '    for (var idx = 1; idx < allValues.length; idx++) {\n' +
+        '      var r = allValues[idx];\n' +
+        '      if (r[0] && r[1]) {\n' +
+        '        pegawaiData.push({\n' +
+        '          id: \'PNS-GS-\' + idx,\n' +
+        '          nip: String(r[0]).replace(/^\'/, \'\').trim(),\n' +
+        '          nama: r[1],\n' +
+        '          jenisPegawai: (r[2] || \'PNS\').toUpperCase() === \'PPPK\' ? \'PPPK\' : \'PNS\',\n' +
+        '          ttl: r[3], pangkat: r[4], golongan: r[5], jabatan: r[6], unitKerja: r[7],\n' +
+        '          mkgTahun: Number(r[8]) || 0, mkgBulan: Number(r[9]) || 0,\n' +
+        '          gajiLama: Number(String(r[10]).replace(/[^0-9]/g, \'\')) || 0,\n' +
+        '          noSkLama: r[11], tglSkLama: r[12], tmtKgbLama: r[13], pejabatSkLama: r[14],\n' +
+        '          karpeg: String(r[karpegColIdx] !== undefined ? r[karpegColIdx] : (r[15] || \'\')).trim()\n' +
+        '        });\n' +
+        '      }\n' +
+        '    }\n' +
+        '  }\n' +
+        '  var historyData = [];\n' +
+        '  if (shHistory && shHistory.getLastRow() > 1) {\n' +
+        '    var histValues = shHistory.getDataRange().getDisplayValues();\n' +
+        '    for (var hIdx = 1; hIdx < histValues.length; hIdx++) {\n' +
+        '      var hr = histValues[hIdx];\n' +
+        '      if (hr[1] || hr[3]) {\n' +
+        '        historyData.push({\n' +
+        '          id: \'HIST-GS-\' + hIdx, timestamp: hr[0] || \'\', nomorSk: hr[1] || \'\', tanggalSk: hr[2] || \'\',\n' +
+        '          nip: String(hr[3] || \'\').replace(/^\'/, \'\').trim(), nama: hr[4] || \'\',\n' +
+        '          jenisPegawai: (hr[5] || \'PNS\').toUpperCase() === \'PPPK\' ? \'PPPK\' : \'PNS\',\n' +
+        '          pangkat: hr[6] || \'\', golongan: hr[7] || \'\', jabatan: hr[8] || \'\', unitKerja: hr[9] || \'\',\n' +
+        '          gajiLama: Number(String(hr[10] || \'0\').replace(/[^0-9]/g, \'\')) || 0,\n' +
+        '          gajiBaru: Number(String(hr[11] || \'0\').replace(/[^0-9]/g, \'\')) || 0,\n' +
+        '          terbilangBaru: hr[12] || \'\', mkgBaruTahun: Number(hr[13]) || 0, mkgBaruBulan: Number(hr[14]) || 0,\n' +
+        '          tmtKgbBaru: hr[15] || \'\', tmtKgbBerikutnya: hr[16] || \'\', pejabatNama: hr[17] || \'\',\n' +
+        '          pejabatSkLama: hr[18] || \'\', noSkLama: hr[19] || \'\', tglSkLama: hr[20] || \'\', tmtKgbLama: hr[21] || \'\',\n' +
+        '          mkgLamaTahun: hr[22] !== undefined && hr[22] !== \'\' ? Number(hr[22]) : null,\n' +
+        '          mkgLamaBulan: hr[23] !== undefined && hr[23] !== \'\' ? Number(hr[23]) : 0,\n' +
+        '          karpeg: hr[24] || \'\',\n' +
+        '          syncStatus: \'Tersinkron dari Google Sheets\'\n' +
+        '        });\n' +
+        '      }\n' +
+        '    }\n' +
+        '  }\n' +
+        '  return ContentService.createTextOutput(JSON.stringify({ status: \'success\', pegawai: pegawaiData, history: historyData.reverse() })).setMimeType(ContentService.MimeType.JSON);\n' +
+        '}\n\n' +
+        'function doPost(e) {\n' +
+        '  var ss = SpreadsheetApp.getActiveSpreadsheet();\n' +
+        '  var sheetHistory = ss.getSheetByName(\'History\') || ss.insertSheet(\'History\');\n' +
+        '  var headersHistory = [\n' +
+        '    \'Timestamp\', \'Nomor SK KGB\', \'Tanggal SK\', \'NIP\', \'Nama Pegawai\', \'Jenis Pegawai\',\n' +
+        '    \'Pangkat\', \'Golongan\', \'Jabatan\', \'Unit Kerja\', \'Gaji Pokok Lama\',\n' +
+        '    \'Gaji Pokok Baru\', \'Terbilang Gaji Baru\', \'MKG Baru (Tahun)\', \'MKG Baru (Bulan)\',\n' +
+        '    \'TMT KGB Baru\', \'TMT KGB Berikutnya\', \'Pejabat Penandatangan\',\n' +
+        '    \'Pejabat SK Lama\', \'No SK Lama\', \'Tgl SK Lama\', \'TMT Gaji Lama\',\n' +
+        '    \'MKG Lama (Tahun)\', \'MKG Lama (Bulan)\', \'Karpeg\'\n' +
+        '  ];\n' +
+        '  if (sheetHistory.getLastRow() === 0) {\n' +
+        '    sheetHistory.appendRow(headersHistory);\n' +
+        '  } else if (sheetHistory.getLastColumn() < 25) {\n' +
+        '    sheetHistory.getRange(1, 1, 1, headersHistory.length)\n' +
+        '      .setValues([headersHistory]).setBackground(\'#065f46\').setFontColor(\'#ffffff\').setFontWeight(\'bold\');\n' +
+        '  }\n' +
+        '  var payload = JSON.parse(e.postData.contents);\n' +
+        '  sheetHistory.appendRow([\n' +
+        '    payload.timestamp, payload.nomorSk, payload.tanggalSk, "\'" + payload.nip, payload.nama,\n' +
+        '    payload.jenisPegawai || \'PNS\', payload.pangkat, payload.golongan, payload.jabatan, payload.unitKerja,\n' +
+        '    payload.gajiLama, payload.gajiBaru, payload.terbilangBaru, payload.mkgBaruTahun, payload.mkgBaruBulan,\n' +
+        '    payload.tmtKgbBaru, payload.tmtKgbBerikutnya, payload.pejabatNama,\n' +
+        '    payload.pejabatSkLama || \'\', payload.noSkLama || \'\', payload.tglSkLama || \'\', payload.tmtKgbLama || \'\',\n' +
+        '    payload.mkgLamaTahun !== undefined ? payload.mkgLamaTahun : 0,\n' +
+        '    payload.mkgLamaBulan !== undefined ? payload.mkgLamaBulan : 0,\n' +
+        '    payload.karpeg || \'\'\n' +
+        '  ]);\n' +
+        '  var shPegawai = ss.getSheetByName(\'Data_Pegawai\');\n' +
+        '  if (shPegawai && payload.updateMaster && shPegawai.getLastRow() > 1) {\n' +
+        '    var data = shPegawai.getRange(2, 1, shPegawai.getLastRow() - 1, 1).getDisplayValues();\n' +
+        '    for (var i = 0; i < data.length; i++) {\n' +
+        '      if (String(data[i][0]).replace(/^\'/, \'\').trim() === String(payload.nip).trim()) {\n' +
+        '        var rowIdx = i + 2;\n' +
+        '        shPegawai.getRange(rowIdx, 3).setValue(payload.jenisPegawai || \'PNS\');\n' +
+        '        shPegawai.getRange(rowIdx, 5).setValue(payload.pangkat);\n' +
+        '        shPegawai.getRange(rowIdx, 6).setValue(payload.golongan);\n' +
+        '        shPegawai.getRange(rowIdx, 9).setValue(payload.mkgBaruTahun);\n' +
+        '        shPegawai.getRange(rowIdx, 10).setValue(payload.mkgBaruBulan);\n' +
+        '        shPegawai.getRange(rowIdx, 11).setValue(payload.gajiBaru);\n' +
+        '        shPegawai.getRange(rowIdx, 12).setValue(payload.nomorSk);\n' +
+        '        shPegawai.getRange(rowIdx, 13).setValue(payload.tanggalSk);\n' +
+        '        shPegawai.getRange(rowIdx, 14).setValue(payload.tmtKgbBaru);\n' +
+        '        break;\n' +
+        '      }\n' +
+        '    }\n' +
+        '  }\n' +
+        '  return ContentService.createTextOutput(JSON.stringify({ status: \'success\' })).setMimeType(ContentService.MimeType.JSON);\n' +
+        '}';
+
+      function createEmptySkForm() {
+        const defs = U.getDefaultSkDefaults();
+        return {
+          nomorSk: defs.nomorSk,
+          tanggalSk: defs.tanggalSk,
+          sifatSurat: 'Biasa',
+          lampiranSurat: '-',
+          nip: '',
+          karpeg: '',
+          nama: '',
+          jenisPegawai: 'PNS',
+          ttl: '',
+          pangkat: '',
+          golongan: '',
+          jabatan: '',
+          unitKerja: '',
+          gajiLama: 0,
+          noSkLama: '',
+          tglSkLama: '',
+          tmtKgbLama: '',
+          pejabatSkLama: '',
+          mkgLamaTahun: 0,
+          mkgLamaBulan: 0,
+          mkgBaruTahun: 0,
+          mkgBaruBulan: 0,
+          gajiBaru: 0,
+          tmtKgbBaru: '',
+          tmtKgbBerikutnya: ''
+        };
+      }
+
+      let savedHistory = INITIAL_HISTORY;
+      try {
+        const rawHist = localStorage.getItem('brmp_kgb_history_list') || sessionStorage.getItem('brmp_kgb_history_list');
+        if (rawHist) {
+          const parsed = JSON.parse(rawHist);
+          if (Array.isArray(parsed) && parsed.length > 0) savedHistory = parsed;
+        }
+      } catch (e) {}
+
+      let savedKarpegMap = { '198604122010011014': 'G. 140882' };
+      try {
+        const rawMap = localStorage.getItem('brmp_kgb_karpeg_map');
+        if (rawMap) savedKarpegMap = Object.assign({}, savedKarpegMap, JSON.parse(rawMap));
+      } catch (e) {}
+
+      let savedWebhook = DEFAULT_WEBHOOK_URL;
+      let savedSheetUrl = '';
+      try {
+        savedWebhook = localStorage.getItem('brmp_kgb_webhook_url') || DEFAULT_WEBHOOK_URL;
+        savedSheetUrl = localStorage.getItem('brmp_kgb_sheet_url') || '';
+      } catch (e) {}
+
+      const state = {
+        authSession: { isAuthenticated: false, role: null, userNip: null, userName: null },
+        loginPassword: '',
+        showLoginPassword: false,
+        loginError: '',
+        activeWorkspace: 'generator',
+        activeSheet: 'Data_Pegawai',
+        simPppkGol: 'IX',
+        simPppkMkgLama: 2,
+        pegawaiList: INITIAL_PEGAWAI,
+        historyList: savedHistory,
+        instansiConfig: DEFAULT_INSTANSI,
+        selectedNip: '',
+        searchQueryPegawai: '',
+        isPegawaiDropdownOpen: false,
+        updateMasterOnSave: true,
+        useTteBadge: false,
+        skForm: createEmptySkForm(),
+        webhookUrl: savedWebhook,
+        googleSheetUrl: savedSheetUrl,
+        karpegLocalMap: savedKarpegMap,
+        missingKarpegInWebhook: false,
+        isSyncingSheets: false,
+        lastSyncTime: null,
+        sheetSearch: '',
+        filterJenisPegawai: 'ALL',
+        activeModal: null,
+        webhookTab: 'appscript',
+        editingPegawai: null,
+        userLoadedFromHistory: false,
+        userHistoryRecord: null,
+        previewFromHistory: false,
+        customModules: []
+      };
+
+      function persistHistory() {
+        try {
+          const serialized = JSON.stringify(state.historyList);
+          localStorage.setItem('brmp_kgb_history_list', serialized);
+          sessionStorage.setItem('brmp_kgb_history_list', serialized);
+        } catch (e) {}
+      }
+
+      function persistKarpegMap() {
+        try {
+          localStorage.setItem('brmp_kgb_karpeg_map', JSON.stringify(state.karpegLocalMap));
+        } catch (e) {}
+      }
+
+      function extractKarpegFromRow(rowObj, nipKey, fallbackMap) {
+        if (!rowObj) return fallbackMap[nipKey] || '';
+        if (Array.isArray(rowObj)) {
+          const colP = String(rowObj[15] || '').trim();
+          if (colP && colP !== '-') return colP;
+        }
+        if (Array.isArray(rowObj.rawCols)) {
+          const colP = String(rowObj.rawCols[15] || '').trim();
+          if (colP && colP !== '-') return colP;
+        }
+        const candidates = [
+          rowObj.karpeg, rowObj.Karpeg, rowObj.KARPEG,
+          rowObj['No Karpeg'], rowObj['No. Karpeg'], rowObj['Nomor Karpeg'],
+          rowObj.colP, rowObj.P, rowObj[15]
+        ];
+        for (let i = 0; i < candidates.length; i++) {
+          if (candidates[i] !== undefined && candidates[i] !== null) {
+            const s = String(candidates[i]).trim();
+            if (s !== '' && s !== '-') return s;
+          }
+        }
+        if (typeof rowObj === 'object') {
+          const keys = Object.keys(rowObj);
+          for (let j = 0; j < keys.length; j++) {
+            const k = keys[j];
+            if (k.toLowerCase().includes('karpeg') && rowObj[k]) {
+              const s = String(rowObj[k]).trim();
+              if (s !== '' && s !== '-') return s;
+            }
+          }
+        }
+        return (nipKey && fallbackMap[nipKey]) || '';
+      }
+
+      async function fetchKarpegMapFromSheetUrl(sheetUrlOrId) {
+        const raw = String(sheetUrlOrId || '').trim();
+        if (!raw) return {};
+        const match = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        const sheetId = match ? match[1] : /^[a-zA-Z0-9-_]{20,}$/.test(raw) ? raw : '';
+        if (!sheetId) return {};
+
+        const endpoints = [
+          'https://docs.google.com/spreadsheets/d/' + sheetId + '/gviz/tq?tqx=out:csv&sheet=Data_Pegawai',
+          'https://docs.google.com/spreadsheets/d/' + sheetId + '/export?format=csv'
+        ];
+        for (let eIdx = 0; eIdx < endpoints.length; eIdx++) {
+          try {
+            const res = await fetch(endpoints[eIdx]);
+            if (!res.ok) continue;
+            const csvText = await res.text();
+            const lines = csvText.split(/\r?\n/).filter(function (l) { return l.trim().length > 0; });
+            if (lines.length < 2) continue;
+            const mapResult = {};
+            for (let i = 1; i < lines.length; i++) {
+              const cols = lines[i].split(',').map(function (c) { return c.replace(/^"|"$/g, '').replace(/^'/, '').trim(); });
+              const nipVal = String(cols[0] || '').replace(/\s+/g, '');
+              const karpegVal = cols[15] || '';
+              if (nipVal && karpegVal) {
+                mapResult[nipVal] = karpegVal;
+                mapResult[cols[0]] = karpegVal;
+              }
+            }
+            if (Object.keys(mapResult).length > 0) return mapResult;
+          } catch (err) {}
+        }
+        return {};
+      }
+
+      async function pullFromGoogleSheets(targetUrl, isInitialLoad) {
+        const cleanUrl = String(targetUrl || state.webhookUrl || '').trim();
+        if (!cleanUrl || !cleanUrl.startsWith('https://')) {
+          if (!isInitialLoad) showToast('Masukkan URL Web App Google Apps Script terlebih dahulu.', 'error');
+          return;
+        }
+        state.isSyncingSheets = true;
+        if (window.BADAK_UI) window.BADAK_UI.render();
+
+        try {
+          const directKarpegMap = await fetchKarpegMapFromSheetUrl(state.googleSheetUrl);
+          const mergedFallback = Object.assign({}, state.karpegLocalMap, directKarpegMap);
+          const response = await fetch(cleanUrl, { method: 'GET', redirect: 'follow' });
+          const data = await response.json();
+          const incomingPegawai = Array.isArray(data)
+            ? data
+            : Array.isArray(data && data.pegawai)
+            ? data.pegawai
+            : Array.isArray(data && data.data)
+            ? data.data
+            : [];
+
+          if (incomingPegawai.length > 0) {
+            const scriptHasKarpeg = incomingPegawai.some(function (p) {
+              if (Array.isArray(p)) return p.length >= 16;
+              if (p && typeof p === 'object') {
+                return Object.keys(p).some(function (k) { return k.toLowerCase().includes('karpeg'); });
+              }
+              return false;
+            });
+            state.missingKarpegInWebhook = !scriptHasKarpeg && Object.keys(directKarpegMap).length === 0;
+
+            state.pegawaiList = incomingPegawai.map(function (p, idx) {
+              const cleanNip = String(p.nip || p.NIP || p[0] || '').replace(/^'/, '').trim();
+              const jenis =
+                String(p.jenisPegawai || p.jenis_pegawai || p['Jenis Pegawai'] || p[2] || 'PNS')
+                  .toUpperCase()
+                  .trim() === 'PPPK'
+                  ? 'PPPK'
+                  : 'PNS';
+              const rawGol = p.golongan || p.Golongan || p[5] || (jenis === 'PPPK' ? 'IX' : 'III/a');
+              const normGol = U.normalizeGolonganByJenis(rawGol, jenis);
+              const mkgThn = Number(p.mkgTahun !== undefined ? p.mkgTahun : (p['MKG Tahun'] !== undefined ? p['MKG Tahun'] : (p[8] || 0))) || 0;
+              const mkgBln = Number(p.mkgBulan !== undefined ? p.mkgBulan : (p['MKG Bulan'] !== undefined ? p['MKG Bulan'] : (p[9] || 0))) || 0;
+              const rawGaji =
+                Number(String(p.gajiLama || p['Gaji Pokok Lama'] || p[10] || 0).replace(/[^0-9]/g, '')) ||
+                U.getSalaryByGolAndMKG(normGol, mkgThn, jenis);
+              const extractedKarpeg = extractKarpegFromRow(p, cleanNip, mergedFallback);
+              if (extractedKarpeg) mergedFallback[cleanNip] = extractedKarpeg;
+
+              return {
+                id: p.id || 'PNS-GS-' + (idx + 1),
+                nip: cleanNip,
+                nama: p.nama || p['Nama Lengkap'] || p[1] || '-',
+                jenisPegawai: jenis,
+                ttl: p.ttl || p['Tempat/Tgl Lahir'] || p[3] || '-',
+                pangkat: p.pangkat || p.Pangkat || p[4] || U.getPangkatByGolAndJenis(normGol, jenis),
+                golongan: normGol,
+                jabatan: p.jabatan || p.Jabatan || p[6] || '-',
+                unitKerja: p.unitKerja || p['Unit Kerja'] || p[7] || state.instansiConfig.unitkERJA,
+                mkgTahun: mkgThn,
+                mkgBulan: mkgBln,
+                gajiLama: rawGaji,
+                noSkLama: p.noSkLama || p['No SK Terakhir'] || p[11] || '-',
+                tglSkLama: U.normalizeDateToYMD(p.tglSkLama || p['Tgl SK Terakhir'] || p[12]) || '2024-10-15',
+                tmtKgbLama: U.normalizeDateToYMD(p.tmtKgbLama || p['TMT KGB Terakhir'] || p[13]) || '2024-12-01',
+                pejabatSkLama: p.pejabatSkLama || p['Pejabat SK Lama'] || p[14] || 'Kepala BKPSDM',
+                karpeg: extractedKarpeg || ''
+              };
+            });
+
+            state.karpegLocalMap = mergedFallback;
+            persistKarpegMap();
+
+            if (Array.isArray(data && data.history) && data.history.length > 0) {
+              const localByKey = new Map();
+              state.historyList.forEach(function (lh) {
+                if (lh && lh.id !== 'HIST-001') {
+                  localByKey.set(String(lh.nomorSk || '').trim() + '|' + String(lh.nip || '').trim(), lh);
+                }
+              });
+              const enrichedRemote = data.history.map(function (rh) {
+                const key = String(rh.nomorSk || '').trim() + '|' + String(rh.nip || '').trim();
+                const loc = localByKey.get(key);
+                if (!loc) return rh;
+                return Object.assign({}, rh, {
+                  karpeg: (rh.karpeg && rh.karpeg !== '-') ? rh.karpeg : (loc.karpeg || ''),
+                  ttl: rh.ttl || loc.ttl || '',
+                  pejabatSkLama: (rh.pejabatSkLama && rh.pejabatSkLama !== '-') ? rh.pejabatSkLama : (loc.pejabatSkLama || ''),
+                  noSkLama: (rh.noSkLama && rh.noSkLama !== '-') ? rh.noSkLama : (loc.noSkLama || ''),
+                  tglSkLama: rh.tglSkLama || loc.tglSkLama || '',
+                  tmtKgbLama: rh.tmtKgbLama || loc.tmtKgbLama || '',
+                  mkgLamaTahun: (rh.mkgLamaTahun !== null && rh.mkgLamaTahun !== undefined && Number.isFinite(Number(rh.mkgLamaTahun)))
+                    ? Number(rh.mkgLamaTahun)
+                    : (Number.isFinite(Number(loc.mkgLamaTahun)) ? Number(loc.mkgLamaTahun) : null),
+                  mkgLamaBulan: (rh.mkgLamaBulan !== null && rh.mkgLamaBulan !== undefined && Number.isFinite(Number(rh.mkgLamaBulan)))
+                    ? Number(rh.mkgLamaBulan)
+                    : (Number.isFinite(Number(loc.mkgLamaBulan)) ? Number(loc.mkgLamaBulan) : 0)
+                });
+              });
+              const remoteKeys = new Set(enrichedRemote.map(function (h) { return String(h.nomorSk || '').trim() + '|' + String(h.nip || '').trim(); }));
+              const localOnly = state.historyList.filter(function (h) {
+                return h.id !== 'HIST-001' && !remoteKeys.has(String(h.nomorSk || '').trim() + '|' + String(h.nip || '').trim());
+              });
+              state.historyList = localOnly.concat(enrichedRemote);
+              persistHistory();
+            }
+
+            if (state.authSession.isAuthenticated && state.authSession.role === 'user' && state.authSession.userNip) {
+              const normUserNip = String(state.authSession.userNip).replace(/\s+/g, '');
+              const emp = state.pegawaiList.find(function (e) { return String(e.nip).replace(/\s+/g, '') === normUserNip; });
+              if (emp) applyUserModeData(emp);
+            } else if (state.selectedNip) {
+              const emp = state.pegawaiList.find(function (e) { return e.nip === state.selectedNip; });
+              if (emp) applyPegawaiToForm(emp);
+            }
+
+            state.lastSyncTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            state.activeModal = null;
+            if (!isInitialLoad) {
+              showToast('Berhasil menarik ' + state.pegawaiList.length + ' data pegawai dari Google Spreadsheet!');
+            }
+          } else if (!isInitialLoad) {
+            showToast('Terhubung ke Google Sheets, namun belum ada baris pada Sheet Data_Pegawai.', 'error');
+          }
+        } catch (err) {
+          if (!isInitialLoad) {
+            showToast('Gagal menarik data dari Google Sheets. Pastikan izin Web App adalah "Siapa saja" (Anyone).', 'error');
+          }
+        } finally {
+          state.isSyncingSheets = false;
+          if (window.BADAK_UI) window.BADAK_UI.render();
+        }
+      }
+
+      function applyPegawaiToForm(emp) {
+        if (!emp) return;
+        state.selectedNip = emp.nip;
+        const empJenis = (emp.jenisPegawai || 'PNS').toUpperCase() === 'PPPK' ? 'PPPK' : 'PNS';
+        const normGol = U.normalizeGolonganByJenis(emp.golongan, empJenis);
+        const oldMkgTahun = Number(emp.mkgTahun) || 0;
+        const oldMkgBulan = Number(emp.mkgBulan) || 0;
+        const calcGajiLama = Number(emp.gajiLama) || U.getSalaryByGolAndMKG(normGol, oldMkgTahun, empJenis);
+        const normTglSkLama = U.normalizeDateToYMD(emp.tglSkLama) || emp.tglSkLama;
+        const normTmtKgbLama = U.normalizeDateToYMD(emp.tmtKgbLama) || emp.tmtKgbLama;
+        const calc = U.calculateNextKgbDetails({
+          golongan: normGol,
+          jenisPegawai: empJenis,
+          mkgLamaTahun: oldMkgTahun,
+          mkgLamaBulan: oldMkgBulan,
+          tmtKgbLama: normTmtKgbLama
+        });
+        const defs = U.getDefaultSkDefaults();
+
+        state.skForm = {
+          nomorSk: defs.nomorSk,
+          tanggalSk: defs.tanggalSk,
+          sifatSurat: 'Biasa',
+          lampiranSurat: '-',
+          nip: emp.nip,
+          karpeg: emp.karpeg && emp.karpeg !== '-' ? emp.karpeg : state.karpegLocalMap[emp.nip] || '',
+          nama: emp.nama,
+          jenisPegawai: empJenis,
+          ttl: emp.ttl,
+          pangkat: emp.pangkat || U.getPangkatByGolAndJenis(normGol, empJenis),
+          golongan: normGol,
+          jabatan: emp.jabatan,
+          unitKerja: emp.unitKerja,
+          gajiLama: calcGajiLama,
+          noSkLama: emp.noSkLama,
+          tglSkLama: normTglSkLama,
+          tmtKgbLama: normTmtKgbLama,
+          pejabatSkLama: emp.pejabatSkLama,
+          mkgLamaTahun: oldMkgTahun,
+          mkgLamaBulan: oldMkgBulan,
+          mkgBaruTahun: calc.mkgBaruTahun,
+          mkgBaruBulan: calc.mkgBaruBulan,
+          gajiBaru: calc.gajiBaru,
+          tmtKgbBaru: calc.tmtKgbBaru,
+          tmtKgbBerikutnya: calc.tmtKgbBerikutnya
+        };
+      }
+
+      function findLatestHistoryForEmployee(emp, list) {
+        if (!emp || !Array.isArray(list)) return null;
+        const targetNip = String(emp.nip || '').replace(/\s+/g, '');
+        const targetName = String(emp.nama || '').trim().toLowerCase();
+
+        const matches = list.filter(function (h) {
+          if (!h || h.id === 'HIST-001') return false;
+          const hNip = String(h.nip || '').replace(/\s+/g, '');
+          const hName = String(h.nama || '').trim().toLowerCase();
+          if (targetNip && hNip && targetNip === hNip) return true;
+          if (targetName && hName && targetName === hName) return true;
+          return false;
+        });
+
+        if (matches.length === 0) return null;
+        const sorted = matches.slice().sort(function (a, b) {
+          return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+        });
+        return sorted[0];
+      }
+
+      function applyHistoryRecordToForm(hist, emp) {
+        if (!hist) return;
+        const fallback = emp || {};
+        const jenis =
+          (hist.jenisPegawai || fallback.jenisPegawai || 'PNS').toUpperCase() === 'PPPK'
+            ? 'PPPK'
+            : 'PNS';
+        const normGol = U.normalizeGolonganByJenis(hist.golongan || fallback.golongan, jenis);
+        const nipVal = String(hist.nip || fallback.nip || '').trim();
+        const resolvedKarpeg =
+          (hist.karpeg && hist.karpeg !== '-' ? hist.karpeg : '') ||
+          (fallback.karpeg && fallback.karpeg !== '-' ? fallback.karpeg : '') ||
+          state.karpegLocalMap[nipVal] ||
+          '';
+
+        const gajiLamaVal = U.safeInt(hist.gajiLama, U.safeInt(fallback.gajiLama, 0));
+        const mkgBaruThnVal = U.safeInt(hist.mkgBaruTahun, 0);
+        const mkgBaruBlnVal = U.safeInt(hist.mkgBaruBulan, 0);
+        const gajiBaruVal =
+          U.safeInt(hist.gajiBaru, 0) ||
+          U.getSalaryByGolAndMKG(normGol, mkgBaruThnVal, jenis);
+
+        const hasValidHistMkgLama =
+          hist.mkgLamaTahun !== undefined &&
+          hist.mkgLamaTahun !== null &&
+          hist.mkgLamaTahun !== '' &&
+          Number.isFinite(Number(hist.mkgLamaTahun));
+
+        let mkgLamaThn = hasValidHistMkgLama ? U.safeInt(hist.mkgLamaTahun, 0) : null;
+        let mkgLamaBln =
+          hist.mkgLamaBulan !== undefined &&
+          hist.mkgLamaBulan !== null &&
+          hist.mkgLamaBulan !== '' &&
+          Number.isFinite(Number(hist.mkgLamaBulan))
+            ? U.safeInt(hist.mkgLamaBulan, 0)
+            : 0;
+
+        const isMasterUnchanged = Boolean(fallback.noSkLama && fallback.noSkLama !== hist.nomorSk);
+        if (mkgLamaThn === null) {
+          if (isMasterUnchanged && fallback.mkgTahun !== undefined && Number.isFinite(Number(fallback.mkgTahun))) {
+            mkgLamaThn = U.safeInt(fallback.mkgTahun, 0);
+            mkgLamaBln = U.safeInt(fallback.mkgBulan, 0);
+          } else {
+            const tbl = (jenis === 'PPPK' ? U.PERPRES11_2024_TABLE : U.PP5_2024_TABLE)[normGol] || {};
+            const entries = Object.entries(tbl);
+            const matchedEntry = entries.find(function (pair) { return Number(pair[1]) === gajiLamaVal; });
+            mkgLamaThn = matchedEntry
+              ? U.safeInt(matchedEntry[0], 0)
+              : Math.max(0, mkgBaruThnVal - 2);
+            mkgLamaBln = 0;
+          }
+        }
+
+        const prevHist = state.historyList.find(function (item) {
+          return (
+            item &&
+            item.id !== 'HIST-001' &&
+            item.id !== hist.id &&
+            String(item.nip || '').trim() === nipVal &&
+            String(item.nomorSk || '').trim() !== String(hist.nomorSk || '').trim() &&
+            String(item.timestamp || '') < String(hist.timestamp || '')
+          );
+        });
+
+        const normTmtBaru = U.normalizeDateToYMD(hist.tmtKgbBaru) || hist.tmtKgbBaru || '';
+        const deltaMonths = Math.max(12, (mkgBaruThnVal * 12 + mkgBaruBlnVal) - (mkgLamaThn * 12 + mkgLamaBln)) || 24;
+        const reconstructedTmtLama = normTmtBaru ? U.addMonthsToDate(normTmtBaru, -deltaMonths) : '';
+
+        const resolvedNoSkLama =
+          (hist.noSkLama && hist.noSkLama !== '-' ? hist.noSkLama : '') ||
+          (isMasterUnchanged && fallback.noSkLama && fallback.noSkLama !== '-' ? fallback.noSkLama : '') ||
+          (prevHist && prevHist.nomorSk ? prevHist.nomorSk : '') ||
+          '-';
+
+        const resolvedTglSkLama =
+          U.normalizeDateToYMD(
+            (hist.tglSkLama && hist.tglSkLama !== '-' ? hist.tglSkLama : '') ||
+            (isMasterUnchanged && fallback.tglSkLama ? fallback.tglSkLama : '') ||
+            (prevHist && prevHist.tanggalSk ? prevHist.tanggalSk : '')
+          ) || '';
+
+        const resolvedTmtKgbLama =
+          U.normalizeDateToYMD(
+            (hist.tmtKgbLama && hist.tmtKgbLama !== '-' ? hist.tmtKgbLama : '') ||
+            (isMasterUnchanged && fallback.tmtKgbLama ? fallback.tmtKgbLama : '') ||
+            (prevHist && prevHist.tmtKgbBaru ? prevHist.tmtKgbBaru : '') ||
+            reconstructedTmtLama
+          ) || '';
+
+        const resolvedPejabatSkLama =
+          (hist.pejabatSkLama && hist.pejabatSkLama !== '-' ? hist.pejabatSkLama : '') ||
+          (fallback.pejabatSkLama && fallback.pejabatSkLama !== '-' ? fallback.pejabatSkLama : '') ||
+          (prevHist && prevHist.pejabatNama ? prevHist.pejabatNama : '') ||
+          'Kepala BKPSDM';
+
+        const defs = U.getDefaultSkDefaults();
+        state.selectedNip = nipVal;
+        state.userLoadedFromHistory = true;
+        state.userHistoryRecord = hist;
+
+        state.skForm = {
+          nomorSk: hist.nomorSk || defs.nomorSk,
+          tanggalSk: U.normalizeDateToYMD(hist.tanggalSk) || hist.tanggalSk || defs.tanggalSk,
+          sifatSurat: 'Biasa',
+          lampiranSurat: '-',
+          nip: nipVal,
+          karpeg: resolvedKarpeg,
+          nama: hist.nama || fallback.nama || '',
+          jenisPegawai: jenis,
+          ttl: hist.ttl || fallback.ttl || '',
+          pangkat: hist.pangkat || fallback.pangkat || U.getPangkatByGolAndJenis(normGol, jenis),
+          golongan: normGol,
+          jabatan: hist.jabatan || fallback.jabatan || '',
+          unitKerja: hist.unitKerja || fallback.unitKerja || '',
+          gajiLama: gajiLamaVal,
+          noSkLama: resolvedNoSkLama,
+          tglSkLama: resolvedTglSkLama,
+          tmtKgbLama: resolvedTmtKgbLama,
+          pejabatSkLama: resolvedPejabatSkLama,
+          mkgLamaTahun: mkgLamaThn,
+          mkgLamaBulan: mkgLamaBln,
+          mkgBaruTahun: mkgBaruThnVal,
+          mkgBaruBulan: mkgBaruBlnVal,
+          gajiBaru: gajiBaruVal,
+          tmtKgbBaru: normTmtBaru,
+          tmtKgbBerikutnya:
+            U.normalizeDateToYMD(hist.tmtKgbBerikutnya) || hist.tmtKgbBerikutnya || ''
+        };
+      }
+
+      function applyUserModeData(emp) {
+        if (!emp) return;
+        const latestHist = findLatestHistoryForEmployee(emp, state.historyList);
+        if (latestHist) {
+          applyHistoryRecordToForm(latestHist, emp);
+        } else {
+          state.userLoadedFromHistory = false;
+          state.userHistoryRecord = null;
+          applyPegawaiToForm(emp);
+        }
+      }
+
+      // API GLOBAL UNTUK MODUL TAMBAHAN YANG DITEMPEL DI ATAS </body>
+      window.BADAK_KGB = {
+        state: state,
+        createEmptySkForm: createEmptySkForm,
+        applyPegawaiToForm: applyPegawaiToForm,
+        applyHistoryRecordToForm: applyHistoryRecordToForm,
+        applyUserModeData: applyUserModeData,
+        pullFromGoogleSheets: pullFromGoogleSheets,
+        persistHistory: persistHistory,
+        persistKarpegMap: persistKarpegMap,
+        GOOGLE_APPS_SCRIPT_CODE: GOOGLE_APPS_SCRIPT_CODE,
+        showToast: showToast,
+        registerModule: function (mod) {
+          if (!mod || !mod.id) return;
+          state.customModules = state.customModules.filter(function (m) { return m.id !== mod.id; }).concat([mod]);
+          if (typeof mod.onInit === 'function') {
+            try { mod.onInit(window.BADAK_KGB); } catch (e) {}
+          }
+          if (window.BADAK_UI) window.BADAK_UI.render();
+        }
+      };
+
+      let toastTimer = null;
+      function showToast(message, type, action) {
+        const toastType = type || 'success';
+        const root = document.getElementById('badak-toast-root');
+        if (!root) return;
+        const bgClass = toastType === 'error' ? 'bg-red-900 border-red-700' : 'bg-emerald-900 border-emerald-700';
+        const iconSvg =
+          toastType === 'error'
+            ? '<svg class="w-5 h-5 text-red-300 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+            : '<svg class="w-5 h-5 text-emerald-300 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+        const actionBtn = action
+          ? '<button type="button" id="badak-toast-action" class="px-2.5 py-1 rounded-lg bg-white text-emerald-950 font-bold text-xs whitespace-nowrap hover:bg-emerald-100 transition shadow-sm">' +
+            U.escHtml(action.label) +
+            '</button>'
+          : '';
+
+        root.innerHTML =
+          '<div class="fixed bottom-5 right-5 z-50 max-w-md print:hidden">' +
+          '  <div class="flex items-center gap-3 px-4 py-3.5 rounded-xl shadow-xl border text-white ' + bgClass + '">' +
+               iconSvg +
+          '    <span class="text-sm font-medium">' + U.escHtml(message) + '</span>' +
+               actionBtn +
+          '    <button type="button" id="badak-toast-close" class="ml-auto text-white/70 hover:text-white font-bold px-1">&times;</button>' +
+          '  </div>' +
+          '</div>';
+
+        const closeBtn = document.getElementById('badak-toast-close');
+        if (closeBtn) closeBtn.onclick = function () { root.innerHTML = ''; };
+        if (action && typeof action.onClick === 'function') {
+          const actBtn = document.getElementById('badak-toast-action');
+          if (actBtn) actBtn.onclick = function () {
+            action.onClick();
+            root.innerHTML = '';
+          };
+        }
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { root.innerHTML = ''; }, 6000);
+      }
+
+      pullFromGoogleSheets(state.webhookUrl, true);
+    })();
+  </script>
+
+  <!-- =========================================================================
+       MODUL 3: RENDERER NASKAH DINAS SK KGB (A4) & FUNGSI CETAK GOOGLE SITES
+       ========================================================================= -->
+  <script>
+    (function () {
+      const U = window.BADAK_UTILS;
+      const KGB = window.BADAK_KGB;
+
+      function getLogoHtml(className) {
+        const url = KGB.state.instansiConfig.logoUrl || 'https://pertanian.go.id/assets/img/logo.png';
+        const fallback = 'https://lh3.googleusercontent.com/d/1ymqcMJl3_hVagUuVBBKXJdAllOC6-Q3S';
+        return (
+          '<img src="' + U.escHtml(url) + '" alt="Logo Kementerian Pertanian" referrerpolicy="no-referrer" ' +
+          'class="' + U.escHtml(className) + '" ' +
+          'onerror="if(!this.dataset.f1){this.dataset.f1=1;this.src=\'' + fallback + '\';}else{this.style.display=\'none\';}" />'
+        );
+      }
+
+      function renderOfficialSKHtml() {
+        const st = KGB.state;
+        const f = st.skForm;
+        const cfg = st.instansiConfig;
+        const isPppk = f.jenisPegawai === 'PPPK';
+
+        const matchedEmp = st.pegawaiList.find(function (p) { return p.nip === f.nip; });
+        const resolvedKarpeg =
+          (f.karpeg && String(f.karpeg).trim() !== '' && f.karpeg !== '-' ? String(f.karpeg).trim() : '') ||
+          (matchedEmp && matchedEmp.karpeg && matchedEmp.karpeg !== '-' ? String(matchedEmp.karpeg).trim() : '') ||
+          (st.karpegLocalMap[f.nip] ? String(st.karpegLocalMap[f.nip]).trim() : '');
+
+        const terbilangLama = U.angkaKeTerbilang(f.gajiLama);
+        const terbilangBaru = U.angkaKeTerbilang(f.gajiBaru);
+
+        const poin2Label = isPppk ? 'NIPPPK' : 'NIP / Karpeg';
+        const poin2Value = isPppk ? (f.nip || '-') : ((f.nip || '-') + ' / ' + (resolvedKarpeg || '-'));
+        const poin3Label = isPppk ? 'Golongan' : 'Pangkat / Golongan Ruang';
+        const poin3Value = isPppk
+          ? (f.golongan || '-')
+          : (f.pangkat || f.golongan ? (f.pangkat + ' (' + f.golongan + ')') : '-');
+
+        const dasarHukum = isPppk
+          ? 'Peraturan Presiden Republik Indonesia Nomor 11 Tahun 2024'
+          : 'Peraturan Pemerintah Republik Indonesia Nomor 5 Tahun 2024';
+
+        const tteBlock = st.useTteBadge
+          ? '<div class="my-2 p-2 border border-slate-400 rounded flex items-center gap-2.5 bg-slate-50 print:bg-white">' +
+            '  <div class="w-11 h-11 bg-slate-900 text-white flex items-center justify-center text-[8pt] font-mono rounded">QR-TTE</div>' +
+            '  <div class="text-[8.5pt] leading-tight font-sans">' +
+            '    <div class="font-normal text-slate-800">Ditandatangani secara elektronik oleh:</div>' +
+            '    <div>' + U.escHtml(cfg.pejabatJabatan) + '</div>' +
+            '    <div class="font-normal">' + U.escHtml(cfg.pejabatNama) + '</div>' +
+            '  </div>' +
+            '</div>'
+          : '<div class="h-16"></div>';
+
+        const tembusanItems = (cfg.tembusan || [])
+          .map(function (item) {
+            return '<li class="whitespace-pre-line">' + U.escHtml(item) + '</li>';
+          })
+          .join('');
+
+        return (
+          '<div id="sk-printable-area" class="bg-white text-black mx-auto shadow-2xl border border-slate-300 print:shadow-none print:border-none print:m-0 print:p-0" ' +
+          'style="width:210mm;min-height:297mm;padding:14mm 18mm 14mm 20mm;font-family:Arial,Helvetica,sans-serif;font-size:11.5pt;line-height:1.38;">' +
+          '  <div class="flex items-center gap-3 pb-2.5">' +
+          '    <div class="w-[108px] h-[108px] flex-shrink-0 flex items-center justify-center pl-1">' +
+                 getLogoHtml('w-[104px] h-[104px] object-contain') +
+          '    </div>' +
+          '    <div class="flex-1 text-center pr-4" style="color:#0066b2;-webkit-print-color-adjust:exact;print-color-adjust:exact;">' +
+          '      <div class="text-[11.5pt] font-normal tracking-wide uppercase leading-snug">' + U.escHtml(cfg.pemerintah) + '</div>' +
+          '      <div class="text-[11.5pt] font-normal tracking-wide uppercase leading-snug">' + U.escHtml(cfg.unitInduk) + '</div>' +
+                 (cfg.unitkERJA
+                   ? '<div class="text-[13.5pt] font-bold tracking-wide uppercase leading-tight mt-0.5 max-w-[460px] mx-auto">' + U.escHtml(cfg.unitkERJA) + '</div>'
+                   : '') +
+          '      <div class="text-[8.5pt] mt-1.5 leading-snug">' + U.escHtml(cfg.alamat) + '</div>' +
+                 (cfg.teleponFax ? '<div class="text-[8.5pt] leading-snug">' + U.escHtml(cfg.teleponFax) + '</div>' : '') +
+          '      <div class="text-[8.5pt] leading-snug whitespace-pre-wrap">' + U.escHtml(cfg.telepon) + '</div>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="mb-4">' +
+          '    <div class="h-[3.5px] bg-[#005a9e] border border-black mb-[2px]" style="-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>' +
+          '    <div class="border-b-[1.5px] border-[#0066b2]" style="-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>' +
+          '  </div>' +
+
+          '  <div class="flex justify-between items-start mb-4 text-[11.5pt]">' +
+          '    <table class="border-collapse"><tbody>' +
+          '      <tr><td class="pr-3 align-top">Nomor</td><td class="pr-2 align-top">:</td><td>' + U.escHtml(f.nomorSk) + '</td></tr>' +
+          '      <tr><td class="pr-3 align-top">Lampiran</td><td class="pr-2 align-top">:</td><td>' + U.escHtml(f.lampiranSurat) + '</td></tr>' +
+          '      <tr><td class="pr-3 align-top">Perihal</td><td class="pr-2 align-top">:</td><td>Kenaikan Gaji Berkala<br/><span class="font-bold">a.n. ' + U.escHtml(f.nama || '-') + '</span><br/><span>NIP. ' + U.escHtml(f.nip || '-') + '</span></td></tr>' +
+          '    </tbody></table>' +
+          '    <div class="text-left min-w-[230px]">' +
+          '      <p class="mb-2">' + U.escHtml(cfg.kota) + ', ' + U.escHtml(U.formatTanggalIndo(f.tanggalSk)) + '</p>' +
+          '      <p>Kepada Yth.</p>' +
+          '      <p>Kepala Kantor Pelayanan</p>' +
+          '      <p>Perbendaharaan Negara Serang</p>' +
+          '      <p>di</p>' +
+          '      <p class="pl-5">' + U.escHtml(cfg.kota) + '</p>' +
+          '    </div>' +
+          '  </div>' +
+
+          '  <p class="text-justify indent-10 mb-3">Dengan ini diberitahukan bahwa berhubung dengan telah dipenuhinya masa kerja dan syarat-syarat lainnya kepada:</p>' +
+
+          '  <table class="w-full border-collapse mb-3 text-[11.5pt]"><tbody>' +
+          '    <tr><td class="w-7 align-top py-0.5">1.</td><td class="w-56 align-top py-0.5">Nama</td><td class="w-4 align-top py-0.5">:</td><td class="font-bold py-0.5">' + U.escHtml(f.nama || '-') + '</td></tr>' +
+          '    <tr><td class="align-top py-0.5">2.</td><td class="align-top py-0.5">' + U.escHtml(poin2Label) + '</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + U.escHtml(poin2Value) + '</td></tr>' +
+          '    <tr><td class="align-top py-0.5">3.</td><td class="align-top py-0.5">' + U.escHtml(poin3Label) + '</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + U.escHtml(poin3Value) + '</td></tr>' +
+          '    <tr><td class="align-top py-0.5">4.</td><td class="align-top py-0.5">Jabatan</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + U.escHtml(f.jabatan || '-') + '</td></tr>' +
+          '    <tr><td class="align-top py-0.5">5.</td><td class="align-top py-0.5">Kantor / Tempat Bekerja</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + U.escHtml(f.unitKerja || '-') + '</td></tr>' +
+          '    <tr><td class="align-top py-0.5">6.</td><td class="align-top py-0.5">Gaji Pokok Lama</td><td class="align-top py-0.5">:</td><td class="py-0.5"><span class="font-semibold">' + U.escHtml(U.formatRupiah(f.gajiLama)) + '</span> <span class="italic">(' + U.escHtml(terbilangLama) + ')</span></td></tr>' +
+          '  </tbody></table>' +
+
+          '  <div class="pl-7 mb-3.5">' +
+          '    <p class="mb-1 text-[11pt]">(atas dasar surat keputusan terakhir tentang gaji/pangkat yang ditetapkan):</p>' +
+          '    <table class="w-full border-collapse text-[11pt]"><tbody>' +
+          '      <tr><td class="w-5 align-top py-0.5">a.</td><td class="w-60 align-top py-0.5 pr-1">Oleh Pejabat</td><td class="w-4 align-top py-0.5">:</td><td class="align-top py-0.5">' + U.escHtml(f.pejabatSkLama || '-') + '</td></tr>' +
+          '      <tr><td class="align-top py-0.5">b.</td><td class="align-top py-0.5 pr-1">Nomor</td><td class="align-top py-0.5">:</td><td class="align-top py-0.5">' + U.escHtml(f.noSkLama || '-') + '</td></tr>' +
+          '      <tr><td class="align-top py-0.5">c.</td><td class="align-top py-0.5 pr-1">Tanggal</td><td class="align-top py-0.5">:</td><td class="align-top py-0.5">' + U.escHtml(U.formatTanggalIndo(f.tglSkLama)) + '</td></tr>' +
+          '      <tr><td class="align-top py-0.5">d.</td><td class="align-top py-0.5 pr-1">Tanggal berlakunya gaji tersebut</td><td class="align-top py-0.5">:</td><td class="align-top py-0.5">' + U.escHtml(U.formatTanggalIndo(f.tmtKgbLama)) + '</td></tr>' +
+          '      <tr><td class="align-top py-0.5">e.</td><td class="align-top py-0.5 pr-1">Masa kerja golongan pada tanggal tersebut</td><td class="align-top py-0.5">:</td><td class="align-top py-0.5">' + String(U.safeInt(f.mkgLamaTahun, 0)).padStart(2, '0') + ' Tahun ' + String(U.safeInt(f.mkgLamaBulan, 0)).padStart(2, '0') + ' Bulan</td></tr>' +
+          '    </tbody></table>' +
+          '  </div>' +
+
+          '  <p class="mb-2">diberikan kenaikan gaji berkala hingga memperoleh:</p>' +
+
+          '  <table class="w-full border-collapse mb-3.5 text-[11.5pt]"><tbody>' +
+          '    <tr><td class="w-7 align-top py-0.5">7.</td><td class="w-56 align-top py-0.5">Gaji Pokok Baru</td><td class="w-4 align-top py-0.5">:</td><td class="py-0.5"><span class="font-bold">' + U.escHtml(U.formatRupiah(f.gajiBaru)) + '</span> <span class="italic">(' + U.escHtml(terbilangBaru) + ')</span></td></tr>' +
+          '    <tr><td class="align-top py-0.5">8.</td><td class="align-top py-0.5">Berdasarkan masa kerja</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + String(U.safeInt(f.mkgBaruTahun, 0)).padStart(2, '0') + ' Tahun ' + String(U.safeInt(f.mkgBaruBulan, 0)).padStart(2, '0') + ' Bulan</td></tr>' +
+          '    <tr><td class="align-top py-0.5">9.</td><td class="align-top py-0.5">Dalam Golongan/Ruang</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + U.escHtml(f.golongan || '-') + '</td></tr>' +
+          '    <tr><td class="align-top py-0.5">10.</td><td class="align-top py-0.5">Terhitung Mulai Tanggal</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + U.escHtml(U.formatTanggalIndo(f.tmtKgbBaru)) + '</td></tr>' +
+          '    <tr><td class="align-top py-0.5">11.</td><td class="align-top py-0.5">Kenaikan Gaji Berkala yang akan datang</td><td class="align-top py-0.5">:</td><td class="py-0.5">' + U.escHtml(U.formatTanggalIndo(f.tmtKgbBerikutnya)) + '</td></tr>' +
+          '  </tbody></table>' +
+
+          '  <p class="text-justify indent-10 mb-5">Diharapkan agar sesuai dengan ' + U.escHtml(dasarHukum) + ', kepada Pegawai tersebut dapat dibayarkan penghasilannya berdasarkan gaji pokok yang baru.</p>' +
+
+          '  <div class="flex justify-end mb-4">' +
+          '    <div class="w-[270px] text-left text-[11.5pt]">' +
+          '      <p class="font-normal mb-1">' + U.escHtml(cfg.pejabatJabatan) + ',</p>' +
+                 tteBlock +
+          '      <p class="font-normal">' + U.escHtml(cfg.pejabatNama) + '</p>' +
+          '      <p>NIP. ' + U.escHtml(cfg.pejabatNip) + '</p>' +
+          '    </div>' +
+          '  </div>' +
+
+          '  <div class="text-[10pt]">' +
+          '    <p class="font-bold underline mb-0.5">Tembusan disampaikan kepada Yth.:</p>' +
+          '    <ol class="list-decimal pl-5 space-y-0.5">' + tembusanItems + '</ol>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      function handlePrintSK() {
+        const printEl = document.getElementById('sk-printable-area');
+        if (!printEl) {
+          KGB.showToast('Area dokumen SK belum siap dicetak.', 'error');
+          return;
+        }
+        const headStyles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+          .map(function (n) { return n.outerHTML; })
+          .join('\n');
+
+        const printWin = window.open('', '_blank', 'width=950,height=1100');
+        if (!printWin || printWin.closed || typeof printWin.closed === 'undefined') {
+          try { window.focus(); window.print(); } catch (e) {}
+          KGB.showToast('Pop-up cetak diblokir browser. Izinkan pop-up atau tekan Ctrl+P.', 'info');
+          return;
+        }
+
+        const docTitle = 'SK_KGB_' + String(KGB.state.skForm.nama || 'Pegawai').replace(/\s+/g, '_');
+        printWin.document.open();
+        printWin.document.write(
+          '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><title>' + U.escHtml(docTitle) + '</title>' +
+          headStyles +
+          '<style>' +
+          'body{margin:0;padding:0;background:#e2e8f0;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}' +
+          '.print-toolbar{position:sticky;top:0;z-index:50;background:#0f172a;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;}' +
+          '.print-toolbar button{border:none;border-radius:8px;padding:8px 16px;font-weight:700;font-size:13px;cursor:pointer;}' +
+          '.btn-print-now{background:#f59e0b;color:#0f172a;}.btn-close-win{background:#334155;color:#f8fafc;}' +
+          '.paper-wrapper{padding:20px;display:flex;justify-content:center;}' +
+          '#sk-printable-area{background:#fff!important;margin:0 auto!important;}' +
+          '@media print{body{background:#fff!important;}.print-toolbar{display:none!important;}.paper-wrapper{padding:0!important;}#sk-printable-area{box-shadow:none!important;border:none!important;width:100%!important;}@page{size:A4 portrait;margin:10mm;}}' +
+          '</style></head><body>' +
+          '<div class="print-toolbar"><div style="font-size:13px;"><strong>Pratinjau Cetak SK KGB (A4)</strong> &mdash; ' + U.escHtml(KGB.state.skForm.nama) + '</div>' +
+          '<div style="display:flex;gap:8px;"><button type="button" class="btn-print-now" onclick="window.print()">Pilih Printer / Simpan PDF</button>' +
+          '<button type="button" class="btn-close-win" onclick="window.close()">Tutup</button></div></div>' +
+          '<div class="paper-wrapper">' + printEl.outerHTML + '</div>' +
+          '<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},450);});<\/script>' +
+          '</body></html>'
+        );
+        printWin.document.close();
+      }
+
+      window.BADAK_SK_DOC = {
+        getLogoHtml: getLogoHtml,
+        renderOfficialSKHtml: renderOfficialSKHtml,
+        handlePrintSK: handlePrintSK
+      };
+    })();
+  </script>
+
+  <!-- =========================================================================
+       MODUL 4: ANTARMUKA PENGGUNA (LOGIN, FORM & LIVE PREVIEW, SPREADSHEET)
+       ========================================================================= -->
+  <script>
+    (function () {
+      const U = window.BADAK_UTILS;
+      const KGB = window.BADAK_KGB;
+      const DOC = window.BADAK_SK_DOC;
+
+      function getAccessiblePegawai() {
+        const st = KGB.state;
+        if (st.authSession.role === 'user' && st.authSession.userNip) {
+          const tNip = String(st.authSession.userNip).replace(/\s+/g, '');
+          return st.pegawaiList.filter(function (p) { return String(p.nip || '').replace(/\s+/g, '') === tNip; });
+        }
+        return st.pegawaiList;
+      }
+
+      function getAccessibleHistory() {
+        const st = KGB.state;
+        if (st.authSession.role === 'user' && st.authSession.userNip) {
+          const tNip = String(st.authSession.userNip).replace(/\s+/g, '');
+          return st.historyList.filter(function (h) { return String(h.nip || '').replace(/\s+/g, '') === tNip; });
+        }
+        return st.historyList;
+      }
+
+      function renderLoginScreen() {
+        const st = KGB.state;
+        const sawahUrl = 'https://drive.google.com/uc?id=1PnsCF7hlbgox7tcstjBXXAoDxYyPyyn7';
+        const sawahFallback = 'https://lh3.googleusercontent.com/d/1PnsCF7hlbgox7tcstjBXXAoDxYyPyyn7';
+        const bacusaUrl = 'https://drive.google.com/uc?id=10f5cKmcNul78OmHMae9ywVkYBs64CfCv';
+        const bacusaFallback = 'https://lh3.googleusercontent.com/d/10f5cKmcNul78OmHMae9ywVkYBs64CfCv';
+
+        return (
+          '<div class="min-h-screen bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 flex flex-col justify-center items-center p-4 relative overflow-hidden">' +
+          '  <div class="w-full max-w-[500px] bg-white rounded-3xl shadow-2xl border border-white/25 overflow-hidden z-10">' +
+          '    <div class="relative min-h-[255px] px-6 py-6 flex items-center justify-between overflow-hidden bg-emerald-950">' +
+          '      <img src="' + sawahUrl + '" alt="Sawah Terasering" referrerpolicy="no-referrer" onerror="this.src=\'' + sawahFallback + '\'" class="absolute inset-0 w-full h-full object-cover object-center scale-105" />' +
+          '      <div class="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/35 to-transparent"></div>' +
+          '      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-slate-950/30"></div>' +
+          '      <div class="relative z-10 max-w-[65%] text-left text-white pr-2">' +
+          '        <div class="w-16 h-16 rounded-2xl bg-slate-900/55 backdrop-blur-md p-2 border border-white/25 shadow-lg flex items-center justify-center mb-3.5">' +
+                     DOC.getLogoHtml('w-12 h-12 object-contain') +
+          '        </div>' +
+          '        <h1 class="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white drop-shadow leading-tight">BADAK KGB</h1>' +
+          '        <p class="text-xs font-semibold text-white/95 mt-1 leading-snug">Banten Aplikasi Digital Administrasi Kepegawaian</p>' +
+          '        <p class="text-xs font-semibold text-white/95 mt-0.5 leading-snug">SK Kenaikan Gaji Berkala</p>' +
+          '        <div class="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-slate-950/65 backdrop-blur-md text-emerald-300 border border-emerald-400/40 text-[11px] font-semibold shadow-md">' +
+          '          <span>&#128737; Portal Informasi KGB ASN BRMP Banten</span>' +
+          '        </div>' +
+          '      </div>' +
+          '      <div class="relative z-10 flex-shrink-0 flex items-end justify-end -mr-2 -mb-4">' +
+          '        <img id="badak-bacusa-img" src="' + bacusaUrl + '" alt="Maskot BACUSA" referrerpolicy="no-referrer" onerror="this.src=\'' + bacusaFallback + '\'" class="h-[225px] sm:h-[242px] w-auto object-contain object-bottom drop-shadow-xl select-none pointer-events-none" />' +
+          '      </div>' +
+          '    </div>' +
+
+          '    <form id="badak-login-form" class="p-6 sm:p-7 space-y-5">' +
+          '      <div>' +
+          '        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Password Akses</label>' +
+          '        <div class="relative">' +
+          '          <input id="badak-login-input" type="' + (st.showLoginPassword ? 'text' : 'password') + '" value="' + U.escHtml(st.loginPassword) + '" placeholder="Masukkan NIP Anda" autofocus ' +
+          '            class="w-full pl-4 pr-11 py-3 text-sm bg-slate-50 border-2 border-slate-300 rounded-xl font-medium text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition" />' +
+          '          <button type="button" id="badak-toggle-pass" class="absolute right-3 top-3 text-slate-400 hover:text-slate-700 text-xs font-bold px-1.5 py-0.5">' +
+                     (st.showLoginPassword ? 'Sembunyi' : 'Lihat') +
+          '          </button>' +
+          '        </div>' +
+          '        <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">' +
+          '          &bull; <strong>Admin</strong>: Masukkan password Administrator.<br />' +
+          '          &bull; <strong>Pegawai (User)</strong>: Masukkan <strong>NIP / NIPPPK</strong> Anda untuk melihat pratinjau SK KGB Anda.' +
+          '        </p>' +
+          '      </div>' +
+
+                 (st.loginError
+                   ? '<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">' + U.escHtml(st.loginError) + '</div>'
+                   : '') +
+
+          '      <button type="submit" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition">' +
+          '        <span>Masuk ke Aplikasi &rarr;</span>' +
+          '      </button>' +
+
+          '      <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">' +
+          '        <div class="flex items-center gap-1.5">' +
+          '          <span class="w-2 h-2 rounded-full ' + (st.isSyncingSheets ? 'bg-amber-500 animate-ping' : 'bg-emerald-500') + '"></span>' +
+          '          <span>' + (st.isSyncingSheets ? 'Menarik data pegawai dari Google Sheet...' : 'Database Siap (' + st.pegawaiList.length + ' Pegawai Terhubung)') + '</span>' +
+          '        </div>' +
+          '        <button type="button" id="badak-login-sync" class="text-blue-600 hover:text-blue-800 font-semibold">Sync Data</button>' +
+          '      </div>' +
+          '      <div class="bg-slate-50 border-t border-gray-100 p-3 text-center rounded-xl">' +
+          '        <p class="text-xs text-gray-500">&copy; ' + new Date().getFullYear() + ' Tim SDMA BRMP Banten. All rights reserved.</p>' +
+          '      </div>' +
+          '    </form>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      function renderDropdownListHtml() {
+        const st = KGB.state;
+        const accPegawai = getAccessiblePegawai();
+        const q = st.searchQueryPegawai.toLowerCase().trim();
+        const selEmp = accPegawai.find(function (p) { return p.nip === st.selectedNip; });
+        const selLabel = selEmp ? (selEmp.nama + ' (' + selEmp.nip + ')').toLowerCase() : '';
+
+        let filtered = accPegawai;
+        if (q && q !== selLabel) {
+          const terms = q.split(/\s+/).filter(Boolean);
+          filtered = accPegawai.filter(function (p) {
+            const hay = (p.nama + ' ' + p.nip + ' ' + (p.jenisPegawai || 'PNS') + ' ' + p.golongan + ' ' + p.jabatan).toLowerCase();
+            return terms.every(function (t) { return hay.includes(t); });
+          });
+        }
+
+        const itemsHtml =
+          filtered.length === 0
+            ? '<div class="px-4 py-6 text-center text-xs text-slate-500">Tidak ditemukan pegawai dengan kata kunci <strong>"' + U.escHtml(st.searchQueryPegawai) + '"</strong>.</div>'
+            : filtered
+                .map(function (p) {
+                  const isSelected = p.nip === st.selectedNip;
+                  const jenis = p.jenisPegawai || 'PNS';
+                  const badgeClass = jenis === 'PPPK' ? 'bg-purple-100 text-purple-800 border-purple-300' : 'bg-blue-100 text-blue-800 border-blue-300';
+                  return (
+                    '<button type="button" data-pick-nip="' + U.escHtml(p.nip) + '" ' +
+                    'class="w-full text-left px-3.5 py-2.5 transition flex items-start justify-between gap-2 ' +
+                    (isSelected ? 'bg-blue-50/90 border-l-4 border-blue-600' : 'hover:bg-slate-50') + '">' +
+                    '  <div class="min-w-0 flex-1">' +
+                    '    <div class="text-xs font-bold text-slate-900 truncate">' + U.escHtml(p.nama) + '</div>' +
+                    '    <div class="text-[11px] font-mono text-slate-600 mt-0.5">NIP: ' + U.escHtml(p.nip) + ' &bull; Gol ' + U.escHtml(p.golongan) + ' &bull; MKG ' + p.mkgTahun + ' Thn</div>' +
+                    '  </div>' +
+                    '  <span class="flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ' + badgeClass + '">' + jenis + '</span>' +
+                    '</button>'
+                  );
+                })
+                .join('');
+
+        return (
+          '<div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] text-slate-500">' +
+          '  <span>Menampilkan <strong>' + filtered.length + '</strong> dari <strong>' + accPegawai.length + '</strong> pegawai</span>' +
+          '  <button type="button" id="badak-close-dropdown" class="text-slate-600 hover:text-slate-900 font-bold">Tutup</button>' +
+          '</div>' +
+          '<div class="max-h-64 overflow-y-auto divide-y divide-slate-100">' + itemsHtml + '</div>'
+        );
+      }
+
+      function renderCalcSummaryHtml() {
+        const f = KGB.state.skForm;
+        const selisih = Math.max(0, Number(f.gajiBaru) - Number(f.gajiLama));
+        return (
+          '<div class="p-3.5 rounded-xl bg-gradient-to-br from-blue-50 via-indigo-50/70 to-emerald-50 border border-blue-200/80">' +
+          '  <div class="flex items-center justify-between text-xs font-semibold text-blue-950 mb-2">' +
+          '    <span>' + (f.jenisPegawai === 'PPPK' ? 'Kalkulasi Perpres No. 11/2024 (PPPK)' : 'Kalkulasi PP No. 5/2024 (PNS)') + '</span>' +
+          '    <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px]">+' + U.escHtml(U.formatRupiah(selisih)) + '</span>' +
+          '  </div>' +
+          '  <div class="grid grid-cols-11 items-center gap-2 text-xs">' +
+          '    <div class="col-span-5 bg-white/90 p-2.5 rounded-lg border border-slate-200">' +
+          '      <div class="text-[10px] text-slate-500 uppercase font-semibold">Keadaan Lama (MKG ' + f.mkgLamaTahun + ' Thn ' + f.mkgLamaBulan + ' Bln)</div>' +
+          '      <div class="text-sm font-bold text-slate-700 mt-0.5">' + U.escHtml(U.formatRupiah(f.gajiLama)) + '</div>' +
+          '      <div class="text-[10px] text-slate-500 mt-0.5">TMT: ' + U.escHtml(f.tmtKgbLama || '-') + '</div>' +
+          '    </div>' +
+          '    <div class="col-span-1 text-center font-bold text-blue-600">&rarr;</div>' +
+          '    <div class="col-span-5 bg-white p-2.5 rounded-lg border-2 border-emerald-500/70 shadow-sm">' +
+          '      <div class="text-[10px] text-emerald-700 uppercase font-bold">Keadaan Baru (MKG ' + f.mkgBaruTahun + ' Thn ' + f.mkgBaruBulan + ' Bln)</div>' +
+          '      <div class="text-sm font-extrabold text-emerald-700 mt-0.5">' + U.escHtml(U.formatRupiah(f.gajiBaru)) + '</div>' +
+          '      <div class="text-[10px] text-slate-600 mt-0.5">TMT: ' + U.escHtml(f.tmtKgbBaru || '-') + '</div>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      function renderGeneratorWorkspace() {
+        const st = KGB.state;
+        const f = st.skForm;
+        const isAdmin = st.authSession.role === 'admin';
+        const accPegawai = getAccessiblePegawai();
+        const golOptions = (f.jenisPegawai === 'PPPK' ? U.GOLONGAN_PPPK_LIST : U.GOLONGAN_LIST)
+          .map(function (g) {
+            return '<option value="' + g.code + '" ' + (f.golongan === g.code ? 'selected' : '') + '>' + g.code + ' &mdash; ' + U.escHtml(g.pangkat) + '</option>';
+          })
+          .join('');
+
+        const userStatusCard =
+          '<div class="p-3 rounded-xl ' + (st.userLoadedFromHistory ? 'bg-emerald-50/80 border border-emerald-200' : 'bg-blue-50/80 border border-blue-200') + ' flex items-center justify-between gap-2">' +
+          '  <div>' +
+          '    <div class="text-[11px] font-bold ' + (st.userLoadedFromHistory ? 'text-emerald-700' : 'text-blue-700') + ' uppercase">' +
+                 (st.userLoadedFromHistory
+                   ? '&#10003; Data SK KGB Terakhir dari Sheet History'
+                   : 'Data Pegawai Login Aktif (Belum Ada di Sheet History)') +
+          '    </div>' +
+          '    <div class="text-sm font-bold text-slate-900 mt-0.5">' + U.escHtml(f.nama) + '</div>' +
+          '    <div class="text-xs font-mono text-slate-600">NIP/NIPPPK: ' + U.escHtml(f.nip) + ' &bull; Golongan: ' + U.escHtml(f.golongan) + '</div>' +
+               (st.userLoadedFromHistory && st.userHistoryRecord
+                 ? '<div class="text-[11px] text-emerald-800 mt-0.5 font-medium">No. SK: <span class="font-mono font-bold">' + U.escHtml(st.userHistoryRecord.nomorSk) + '</span></div>'
+                 : '') +
+          '  </div>' +
+          '  <span class="px-2.5 py-1 rounded-lg ' + (st.userLoadedFromHistory ? 'bg-emerald-600' : 'bg-blue-600') + ' text-white text-xs font-bold flex-shrink-0">' + U.escHtml(f.jenisPegawai || 'PNS') + '</span>' +
+          '</div>';
+
+        const sumberDataContent = isAdmin
+          ? '<div class="relative" id="badak-pegawai-dropdown-wrap">' +
+            '  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cari &amp; Pilih Pegawai (' + accPegawai.length + ' Pegawai di Sheet):</label>' +
+            '  <div class="relative">' +
+            '    <input id="badak-pegawai-search-input" type="text" value="' + U.escHtml(st.searchQueryPegawai) + '" autocomplete="off" ' +
+            '      placeholder="Klik untuk mencari atau ketik Nama, NIP, PNS/PPPK, Golongan..." ' +
+            '      class="w-full pl-3.5 pr-9 py-2.5 text-xs sm:text-sm font-medium bg-white border-2 border-blue-500/80 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition" />' +
+                 (st.searchQueryPegawai || st.selectedNip
+                   ? '<button type="button" id="badak-clear-search" class="absolute right-2.5 top-2.5 px-1.5 py-0.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 font-bold">&times;</button>'
+                   : '') +
+            '  </div>' +
+            '  <div id="badak-pegawai-dropdown-menu" class="' + (st.isPegawaiDropdownOpen ? '' : 'hidden ') + 'absolute left-0 right-0 z-30 mt-1.5 bg-white border border-slate-300 rounded-xl shadow-2xl overflow-hidden">' +
+                 renderDropdownListHtml() +
+            '  </div>' +
+            '</div>'
+          : userStatusCard;
+
+        const adminActionButtons = isAdmin
+          ? '<div class="pt-2 space-y-2.5">' +
+            '  <label class="flex items-center gap-2.5 cursor-pointer select-none">' +
+            '    <input type="checkbox" data-check="updateMasterOnSave" ' + (st.updateMasterOnSave ? 'checked' : '') + ' class="w-4 h-4 rounded text-blue-600" />' +
+            '    <span class="text-xs text-slate-700">Perbarui juga Gaji &amp; MKG pegawai ini pada Sheet <code class="font-semibold text-blue-700">Data_Pegawai</code> setelah disimpan</span>' +
+            '  </label>' +
+            '  <label class="flex items-center gap-2.5 cursor-pointer select-none">' +
+            '    <input type="checkbox" data-check="useTteBadge" ' + (st.useTteBadge ? 'checked' : '') + ' class="w-4 h-4 rounded text-blue-600" />' +
+            '    <span class="text-xs text-slate-700">Tampilkan blok QR Tanda Tangan Elektronik (TTE BSrE) pada surat SK</span>' +
+            '  </label>' +
+            '  <div class="pt-2 flex flex-col sm:flex-row gap-2.5">' +
+            '    <button type="button" id="btn-save-history" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition">' +
+            '      <span>Simpan &amp; Rekam ke Sheet History</span>' +
+            '    </button>' +
+            '    <button type="button" data-print-sk="1" class="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition">' +
+            '      <span>Cetak SK / PDF</span>' +
+            '    </button>' +
+            '  </div>' +
+            '</div>'
+          : '';
+
+        const previewHeaderControls = isAdmin
+          ? '<div class="flex items-center gap-2">' +
+            '  <button type="button" data-open-modal="instansi" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs">Ubah Kop / Pejabat</button>' +
+            '  <button type="button" data-print-sk="1" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs">Cetak Sekarang</button>' +
+            '</div>'
+          : '<span class="px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 text-xs font-medium">Mode Pratinjau (Hanya Lihat)</span>';
+
+        return (
+          '<main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 grid grid-cols-1 xl:grid-cols-12 gap-6 print:block">' +
+          '  <div class="xl:col-span-5 space-y-5 print:hidden">' +
+          '    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90">' +
+          '      <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200 rounded-t-2xl flex items-center justify-between">' +
+          '        <div>' +
+          '          <h2 class="text-sm font-bold text-slate-800">' + (isAdmin ? '1. Sumber Data: Sheet <code class="text-emerald-700">Data_Pegawai</code>' : '1. Ringkasan Data Kepegawaian Anda') + '</h2>' +
+          '          <p class="text-[11px] text-slate-500">' + (isAdmin ? 'Klik kolom di bawah lalu ketik nama/NIP untuk memilih pegawai' : 'Informasi rincian KGB Anda (Mode Hanya Lihat)') + '</p>' +
+          '        </div>' +
+                   (isAdmin
+                     ? '<button type="button" data-nav-sheet="Data_Pegawai" class="text-xs font-semibold text-blue-600 hover:text-blue-800">Buka Sheet &rsaquo;</button>'
+                     : '') +
+          '      </div>' +
+          '      <div class="p-5 space-y-3.5">' +
+                   sumberDataContent +
+          '        <div id="badak-calc-summary">' + renderCalcSummaryHtml() + '</div>' +
+          '      </div>' +
+          '    </div>' +
+
+          '    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">' +
+          '      <div class="bg-slate-50 px-5 py-3 border-b border-slate-200 flex items-center justify-between">' +
+          '        <h2 class="text-sm font-bold text-slate-800">2. Nomor Surat &amp; Identitas Pegawai</h2>' +
+                   (!isAdmin ? '<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold uppercase">Hanya Lihat</span>' : '') +
+          '      </div>' +
+          '      <fieldset ' + (!isAdmin ? 'disabled' : '') + ' class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs disabled:opacity-90">' +
+          '        <div>' +
+          '          <label class="block font-semibold text-slate-700 mb-1">Nomor SK KGB</label>' +
+          '          <input type="text" data-sk-field="nomorSk" value="' + U.escHtml(f.nomorSk) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-medium disabled:bg-slate-100" />' +
+          '          <p class="text-[10px] text-slate-500 mt-1">Ganti tanda <code class="font-bold text-blue-700">****</code> dengan nomor urut surat.</p>' +
+          '        </div>' +
+          '        <div>' +
+          '          <label class="block font-semibold text-slate-700 mb-1">Tanggal Penetapan SK</label>' +
+          '          <input type="date" data-sk-field="tanggalSk" value="' + U.escHtml(f.tanggalSk) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100" />' +
+          '        </div>' +
+          '        <div>' +
+          '          <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap Pegawai</label>' +
+          '          <input type="text" data-sk-field="nama" value="' + U.escHtml(f.nama) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold disabled:bg-slate-100" />' +
+          '        </div>' +
+          '        <div>' +
+          '          <label class="block font-semibold text-slate-700 mb-1">NIP / NIPPPK (18 Digit)</label>' +
+          '          <input type="text" data-sk-field="nip" value="' + U.escHtml(f.nip) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono disabled:bg-slate-100" />' +
+          '        </div>' +
+          '        <div class="sm:col-span-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
+          '          <div><label class="block font-semibold text-slate-700">Jenis Pegawai</label><span class="text-[11px] text-slate-500">PNS (PP 5/2024) | PPPK (Perpres 11/2024)</span></div>' +
+          '          <select data-sk-calc="jenisPegawai" class="px-3 py-1.5 rounded-lg font-bold text-xs border bg-white">' +
+          '            <option value="PNS" ' + (f.jenisPegawai !== 'PPPK' ? 'selected' : '') + '>PNS (PP No. 5 Tahun 2024)</option>' +
+          '            <option value="PPPK" ' + (f.jenisPegawai === 'PPPK' ? 'selected' : '') + '>PPPK (Perpres No. 11 Tahun 2024)</option>' +
+          '          </select>' +
+          '        </div>' +
+          '        <div>' +
+          '          <label class="block font-semibold text-slate-700 mb-1">Tempat, Tanggal Lahir</label>' +
+          '          <input type="text" data-sk-field="ttl" value="' + U.escHtml(f.ttl) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100" />' +
+          '        </div>' +
+          '        <div>' +
+          '          <label class="block font-semibold text-slate-700 mb-1">Golongan / Ruang</label>' +
+          '          <select data-sk-calc="golongan" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold disabled:bg-slate-100">' + golOptions + '</select>' +
+          '        </div>' +
+          '        <div class="sm:col-span-2">' +
+          '          <label class="block font-semibold text-slate-700 mb-1">Jabatan</label>' +
+          '          <input type="text" data-sk-field="jabatan" value="' + U.escHtml(f.jabatan) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100" />' +
+          '        </div>' +
+          '        <div class="sm:col-span-2">' +
+          '          <label class="block font-semibold text-slate-700 mb-1">Unit Kerja / Instansi</label>' +
+          '          <input type="text" data-sk-field="unitKerja" value="' + U.escHtml(f.unitKerja) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100" />' +
+          '        </div>' +
+          '      </fieldset>' +
+          '    </div>' +
+
+          '    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">' +
+          '      <div class="bg-slate-50 px-5 py-3 border-b border-slate-200 flex items-center justify-between">' +
+          '        <h2 class="text-sm font-bold text-slate-800">3. Rincian SK Lama &amp; Penetapan Gaji Pokok Baru</h2>' +
+          '      </div>' +
+          '      <div class="p-5 space-y-4 text-xs">' +
+          '        <fieldset ' + (!isAdmin ? 'disabled' : '') + ' class="space-y-4 disabled:opacity-90">' +
+          '          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">' +
+          '            <div class="font-bold text-slate-700 uppercase text-[11px]">A. Dasar SK Terakhir (Keadaan Lama)</div>' +
+          '            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+          '              <div><label class="block text-slate-600 mb-1">Gaji Pokok Lama (Rp)</label><input type="number" data-sk-num="gajiLama" value="' + Number(f.gajiLama) + '" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold disabled:bg-slate-100" /></div>' +
+          '              <div><label class="block text-slate-600 mb-1">Masa Kerja Lama (Thn / Bln)</label>' +
+          '                <div class="flex gap-2">' +
+          '                  <input type="number" data-sk-calc="mkgLamaTahun" value="' + Number(f.mkgLamaTahun) + '" class="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg disabled:bg-slate-100" />' +
+          '                  <input type="number" min="0" max="11" data-sk-calc="mkgLamaBulan" value="' + Number(f.mkgLamaBulan) + '" class="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg disabled:bg-slate-100" />' +
+          '                </div>' +
+          '              </div>' +
+          '              <div><label class="block text-slate-600 mb-1">Nomor SK Lama</label><input type="text" data-sk-field="noSkLama" value="' + U.escHtml(f.noSkLama) + '" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg disabled:bg-slate-100" /></div>' +
+          '              <div><label class="block text-slate-600 mb-1">Tanggal SK Lama</label><input type="date" data-sk-field="tglSkLama" value="' + U.escHtml(f.tglSkLama) + '" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg disabled:bg-slate-100" /></div>' +
+          '              <div><label class="block text-slate-600 mb-1">TMT Gaji Lama</label><input type="date" data-sk-tmt-lama="1" value="' + U.escHtml(f.tmtKgbLama) + '" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg disabled:bg-slate-100" /></div>' +
+          '              <div><label class="block text-slate-600 mb-1">Pejabat Penandatangan SK Lama</label><input type="text" data-sk-field="pejabatSkLama" value="' + U.escHtml(f.pejabatSkLama) + '" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg disabled:bg-slate-100" /></div>' +
+          '            </div>' +
+          '          </div>' +
+
+          '          <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">' +
+          '            <div class="flex items-center justify-between">' +
+          '              <span class="font-bold text-emerald-900 uppercase text-[11px]">B. Penetapan KGB Baru</span>' +
+                         (isAdmin ? '<button type="button" id="btn-recalc-kgb" class="text-[11px] text-emerald-700 hover:underline font-semibold">Hitung Ulang Otomatis</button>' : '') +
+          '            </div>' +
+          '            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+          '              <div><label class="block font-semibold text-emerald-900 mb-1">MKG Baru (Thn / Bln)</label>' +
+          '                <div class="flex gap-2">' +
+          '                  <input type="number" data-sk-calc="mkgBaruTahun" value="' + Number(f.mkgBaruTahun) + '" class="w-1/2 px-3 py-1.5 bg-white border-2 border-emerald-400 rounded-lg font-bold disabled:bg-slate-100" />' +
+          '                  <input type="number" data-sk-num="mkgBaruBulan" value="' + Number(f.mkgBaruBulan) + '" class="w-1/2 px-3 py-1.5 bg-white border border-emerald-300 rounded-lg disabled:bg-slate-100" />' +
+          '                </div>' +
+          '              </div>' +
+          '              <div><label class="block font-semibold text-emerald-900 mb-1">Gaji Pokok Baru (Rp)</label><input type="number" data-sk-num="gajiBaru" value="' + Number(f.gajiBaru) + '" class="w-full px-3 py-1.5 bg-white border-2 border-emerald-500 rounded-lg font-extrabold text-emerald-800 disabled:bg-slate-100" /></div>' +
+          '              <div><label class="block font-semibold text-emerald-900 mb-1">TMT Berlakunya Gaji Baru</label><input type="date" data-sk-tmt-baru="1" value="' + U.escHtml(f.tmtKgbBaru) + '" class="w-full px-3 py-1.5 bg-white border border-emerald-300 rounded-lg font-semibold disabled:bg-slate-100" /></div>' +
+          '              <div><label class="block font-semibold text-emerald-900 mb-1">TMT KGB Berikutnya (+2 Thn)</label><input type="date" data-sk-field="tmtKgbBerikutnya" value="' + U.escHtml(f.tmtKgbBerikutnya) + '" class="w-full px-3 py-1.5 bg-white border border-emerald-300 rounded-lg font-semibold disabled:bg-slate-100" /></div>' +
+          '            </div>' +
+          '          </div>' +
+          '        </fieldset>' +
+                   adminActionButtons +
+          '      </div>' +
+          '    </div>' +
+          '  </div>' +
+
+          '  <div class="xl:col-span-7 flex flex-col">' +
+          '    <div class="bg-slate-800 text-white px-4 py-3 rounded-t-2xl flex flex-wrap items-center justify-between gap-2 print:hidden">' +
+          '      <span class="text-xs sm:text-sm font-semibold">Pratinjau Langsung Naskah Dinas SK Kenaikan Gaji Berkala (Ukuran A4)</span>' +
+                 previewHeaderControls +
+          '    </div>' +
+          '    <div id="badak-sk-preview-container" class="bg-slate-300/80 p-3 sm:p-6 rounded-b-2xl border border-slate-300 overflow-x-auto flex-1 print:p-0 print:bg-white print:border-none">' +
+                 DOC.renderOfficialSKHtml() +
+          '    </div>' +
+          '  </div>' +
+          '</main>'
+        );
+      }
+
+      function renderSpreadsheetWorkspace() {
+        const st = KGB.state;
+        const accPegawai = getAccessiblePegawai();
+        const accHistory = getAccessibleHistory();
+        const q = st.sheetSearch.toLowerCase();
+
+        let tableBody = '';
+        if (st.activeSheet === 'Data_Pegawai') {
+          const rows = accPegawai.filter(function (p) {
+            const jenis = p.jenisPegawai || 'PNS';
+            if (st.filterJenisPegawai !== 'ALL' && jenis !== st.filterJenisPegawai) return false;
+            if (!q) return true;
+            return (p.nama + ' ' + p.nip + ' ' + jenis + ' ' + p.golongan + ' ' + p.unitKerja).toLowerCase().includes(q);
+          });
+
+          const rowHtml = rows
+            .map(function (emp, idx) {
+              const jenis = emp.jenisPegawai || 'PNS';
+              const badgeCls = jenis === 'PPPK' ? 'bg-purple-100 text-purple-800 border-purple-300' : 'bg-blue-100 text-blue-800 border-blue-300';
+              const est = U.calculateNextKgbDetails({
+                golongan: emp.golongan,
+                jenisPegawai: jenis,
+                mkgLamaTahun: emp.mkgTahun,
+                mkgLamaBulan: emp.mkgBulan,
+                tmtKgbLama: emp.tmtKgbLama
+              });
+              const karpegVal = (emp.karpeg && emp.karpeg !== '-' ? emp.karpeg : '') || st.karpegLocalMap[emp.nip] || '';
+              return (
+                '<tr class="hover:bg-blue-50/50 transition">' +
+                '  <td class="py-2 px-2.5 border-r border-slate-200 text-center font-mono text-slate-400 bg-slate-50">' + (idx + 1) + '</td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200 font-mono font-semibold text-slate-800">' + U.escHtml(emp.nip) + '</td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200 bg-blue-50/30"><input type="text" data-karpeg-nip="' + U.escHtml(emp.nip) + '" value="' + U.escHtml(karpegVal) + '" placeholder="Isi Karpeg..." class="w-28 px-2 py-1 text-xs font-mono font-semibold bg-white border border-blue-300 rounded text-blue-900" /></td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200"><div class="font-bold text-slate-900">' + U.escHtml(emp.nama) + '</div><div class="text-[11px] text-slate-500">' + U.escHtml(emp.ttl) + '</div></td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200 text-center"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ' + badgeCls + '">' + jenis + '</span></td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-[11px] border border-slate-300">' + U.escHtml(emp.golongan) + '</span><div class="text-[11px] text-slate-600 mt-0.5">' + U.escHtml(emp.pangkat) + '</div></td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200"><div class="font-medium text-slate-800">' + U.escHtml(emp.jabatan) + '</div><div class="text-[11px] text-slate-500">' + U.escHtml(emp.unitKerja) + '</div></td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200 text-center font-mono">' + emp.mkgTahun + ' Thn ' + emp.mkgBulan + ' Bln</td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200 text-right font-semibold">' + U.escHtml(U.formatRupiah(emp.gajiLama)) + '</td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200 text-center font-mono">' + U.escHtml(emp.tmtKgbLama) + '</td>' +
+                '  <td class="py-2 px-3 border-r border-slate-200 text-right bg-emerald-50/40 font-bold text-emerald-700"><div>' + U.escHtml(U.formatRupiah(est.gajiBaru)) + '</div><div class="text-[10px] font-normal">MKG ' + est.mkgBaruTahun + ' Thn 0 Bln (' + U.escHtml(est.tmtKgbBaru) + ')</div></td>' +
+                '  <td class="py-2 px-3 text-center"><button type="button" data-buat-sk-nip="' + U.escHtml(emp.nip) + '" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px]">Buat SK</button></td>' +
+                '</tr>'
+              );
+            })
+            .join('');
+
+          tableBody =
+            '<div class="overflow-x-auto flex-1">' +
+            '  <table class="w-full border-collapse text-xs"><thead><tr class="bg-slate-200/80 text-slate-700 border-b border-slate-300 text-left">' +
+            '    <th class="py-2.5 px-2.5 border-r border-slate-300 text-center w-10">#</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300">A &bull; NIP</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300 bg-blue-50 text-blue-950">P &bull; Karpeg</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300">B &bull; Nama Lengkap</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300 text-center">C &bull; Jenis</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300">D &bull; Pangkat / Gol</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300">E &bull; Jabatan &amp; Unit</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300 text-center">F &bull; MKG Lama</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300 text-right">G &bull; Gaji Lama</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300 text-center">I &bull; TMT Lama</th>' +
+            '    <th class="py-2.5 px-3 border-r border-slate-300 text-right bg-emerald-50/70">J &bull; Estimasi Baru</th>' +
+            '    <th class="py-2.5 px-3 text-center">Aksi</th>' +
+            '  </tr></thead><tbody class="divide-y divide-slate-200">' + rowHtml + '</tbody></table>' +
+            '</div>';
+        } else if (st.activeSheet === 'History') {
+          const rows = accHistory.filter(function (h) {
+            const jenis = h.jenisPegawai || 'PNS';
+            if (st.filterJenisPegawai !== 'ALL' && jenis !== st.filterJenisPegawai) return false;
+            if (!q) return true;
+            return (h.nama + ' ' + h.nip + ' ' + h.nomorSk).toLowerCase().includes(q);
+          });
+
+          const histRowsHtml =
+            rows.length === 0
+              ? '<tr><td colspan="10" class="py-12 text-center text-slate-400">Belum ada rekaman SK KGB pada Sheet History.</td></tr>'
+              : rows
+                  .map(function (h, idx) {
+                    const jenis = h.jenisPegawai || 'PNS';
+                    const badgeCls = jenis === 'PPPK' ? 'bg-purple-100 text-purple-800 border-purple-300' : 'bg-blue-100 text-blue-800 border-blue-300';
+                    return (
+                      '<tr class="hover:bg-emerald-50/50 transition">' +
+                      '  <td class="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono text-slate-400 bg-slate-50">' + (idx + 1) + '</td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200 font-mono text-[11px] text-slate-600">' + U.escHtml(h.timestamp) + '</td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200"><div class="font-bold text-slate-900 font-mono">' + U.escHtml(h.nomorSk) + '</div><div class="text-[11px] text-slate-500">Tgl: ' + U.escHtml(U.formatTanggalIndo(h.tanggalSk)) + '</div></td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200"><div class="font-bold text-slate-900">' + U.escHtml(h.nama) + '</div><div class="font-mono text-[11px] text-slate-500">NIP. ' + U.escHtml(h.nip) + '</div></td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200 text-center"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ' + badgeCls + '">' + jenis + '</span></td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200 text-[11px]"><div class="font-mono font-semibold text-slate-800">' + U.escHtml(h.noSkLama || '-') + '</div><div class="text-slate-500">Tgl: ' + U.escHtml(U.formatTanggalIndo(h.tglSkLama)) + ' &bull; TMT: ' + U.escHtml(h.tmtKgbLama || '-') + '</div></td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200 text-right font-extrabold text-emerald-700 bg-emerald-50/60">' + U.escHtml(U.formatRupiah(h.gajiBaru)) + '</td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200 text-center font-mono">' + h.mkgBaruTahun + ' Thn ' + h.mkgBaruBulan + ' Bln</td>' +
+                      '  <td class="py-2.5 px-3 border-r border-slate-200 text-center text-[11px]"><div class="font-semibold text-emerald-800">TMT: ' + U.escHtml(h.tmtKgbBaru) + '</div><div class="text-slate-500">YAD: ' + U.escHtml(h.tmtKgbBerikutnya) + '</div></td>' +
+                      '  <td class="py-2.5 px-3 text-center"><button type="button" data-load-hist="' + U.escHtml(h.id) + '" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px]">Lihat / Cetak SK</button></td>' +
+                      '</tr>'
+                    );
+                  })
+                  .join('');
+
+          tableBody =
+            '<div class="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">' +
+            '  <span><strong>Info Kolom History (A–Y):</strong> Pastikan Google Apps Script Anda sudah menggunakan versi <strong>25 Kolom (A–Y)</strong> agar <code>Pejabat SK Lama</code>, <code>No SK Lama</code>, <code>Tgl SK Lama</code>, <code>TMT Gaji Lama</code>, <code>MKG Lama</code>, dan <code>Karpeg</code> terekam ke Google Sheets.</span>' +
+            '  <button type="button" data-open-modal="webhook" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-bold whitespace-nowrap cursor-pointer">Update Code.gs (25 Kolom)</button>' +
+            '</div>' +
+            '<div class="overflow-x-auto flex-1">' +
+            '  <table class="w-full border-collapse text-xs"><thead><tr class="bg-emerald-900 text-white border-b border-emerald-800 text-left">' +
+            '    <th class="py-2.5 px-2.5 border-r border-emerald-800 text-center w-10">#</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800">A &bull; Timestamp</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800">B &bull; Nomor &amp; Tgl SK</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800">C &bull; NIP &amp; Nama</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800 text-center">D &bull; Jenis</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800">S–V &bull; Dasar SK Lama</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800 text-right">G &bull; Gaji Baru</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800 text-center">H &bull; MKG Baru</th>' +
+            '    <th class="py-2.5 px-3 border-r border-emerald-800 text-center">I &bull; TMT Baru</th>' +
+            '    <th class="py-2.5 px-3 text-center">Aksi</th>' +
+            '  </tr></thead><tbody class="divide-y divide-slate-200">' + histRowsHtml + '</tbody></table>' +
+            '</div>';
+        } else {
+          const isPP5 = st.activeSheet === 'Ref_Gaji_PP5_2024';
+          const listGol = isPP5 ? U.GOLONGAN_LIST : U.GOLONGAN_PPPK_LIST;
+          const tblRef = isPP5 ? U.PP5_2024_TABLE : U.PERPRES11_2024_TABLE;
+
+          const thCols = listGol
+            .map(function (g) {
+              return '<th class="py-2 px-2.5 border border-slate-700 text-right">' + (isPP5 ? g.code : 'Gol ' + g.code) + '</th>';
+            })
+            .join('');
+
+          let bodyRows = '';
+          for (let mkg = 0; mkg <= 33; mkg++) {
+            const cells = listGol
+              .map(function (g) {
+                const v = tblRef[g.code] ? tblRef[g.code][mkg] : undefined;
+                return '<td class="py-1.5 px-2.5 border border-slate-200 text-right">' + (v ? v.toLocaleString('id-ID') : '&mdash;') + '</td>';
+              })
+              .join('');
+            bodyRows +=
+              '<tr class="even:bg-slate-50"><td class="py-1.5 px-2 border border-slate-200 text-center font-bold bg-slate-100 sticky left-0">' +
+              mkg +
+              '</td>' +
+              cells +
+              '</tr>';
+          }
+
+          tableBody =
+            '<div class="overflow-x-auto flex-1 p-4">' +
+            '  <table class="w-full border-collapse text-[11px] font-mono"><thead><tr class="bg-slate-900 text-white"><th class="py-2 px-2 border border-slate-700">MKG (Thn)</th>' +
+            thCols +
+            '</tr></thead><tbody>' +
+            bodyRows +
+            '</tbody></table></div>';
+        }
+
+        const customHookPanels = st.customModules
+          .map(function (m) {
+            return typeof m.renderSpreadsheetPanel === 'function' ? m.renderSpreadsheetPanel(KGB) : '';
+          })
+          .join('');
+
+        return (
+          '<main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col print:hidden">' +
+          '  <div class="bg-white rounded-2xl shadow-md border border-slate-300 flex-1 flex flex-col overflow-hidden">' +
+          '    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">' +
+          '      <div class="flex flex-wrap items-center gap-1.5">' +
+          '        <button type="button" data-sheet-tab="Data_Pegawai" class="px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ' + (st.activeSheet === 'Data_Pegawai' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100') + '">Sheet 1: Data_Pegawai (' + accPegawai.length + ')</button>' +
+          '        <button type="button" data-sheet-tab="History" class="px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ' + (st.activeSheet === 'History' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100') + '">Sheet 2: History (' + accHistory.length + ')</button>' +
+          '        <button type="button" data-sheet-tab="Ref_Gaji_PP5_2024" class="px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ' + (st.activeSheet === 'Ref_Gaji_PP5_2024' ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100') + '">Sheet 3: PP 5/2024 (PNS)</button>' +
+          '        <button type="button" data-sheet-tab="Ref_Gaji_Perpres11_2024" class="px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ' + (st.activeSheet === 'Ref_Gaji_Perpres11_2024' ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100') + '">Sheet 4: Perpres 11/2024 (PPPK)</button>' +
+          '      </div>' +
+          '      <div class="flex flex-wrap items-center gap-2">' +
+                   (st.activeSheet === 'Data_Pegawai' || st.activeSheet === 'History'
+                     ? '<div class="flex items-center bg-white border border-slate-300 rounded-lg p-0.5 text-xs">' +
+                       '  <button type="button" data-filter-jenis="ALL" class="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ' + (st.filterJenisPegawai === 'ALL' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100') + '">Semua</button>' +
+                       '  <button type="button" data-filter-jenis="PNS" class="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ' + (st.filterJenisPegawai === 'PNS' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100') + '">PNS</button>' +
+                       '  <button type="button" data-filter-jenis="PPPK" class="px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ' + (st.filterJenisPegawai === 'PPPK' ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100') + '">PPPK</button>' +
+                       '</div>' +
+                       '<input type="text" id="badak-sheet-search" value="' + U.escHtml(st.sheetSearch) + '" placeholder="Filter baris..." class="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg" />' +
+                       '<button type="button" data-export-sheet="csv" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer">Export CSV</button>' +
+                       '<button type="button" data-export-sheet="xls" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold cursor-pointer">Export Excel (.xls)</button>'
+                     : '') +
+          '      </div>' +
+          '    </div>' +
+               customHookPanels +
+               tableBody +
+          '  </div>' +
+          '</main>'
+        );
+      }
+
+      function renderPreviewWorkspace() {
+        const st = KGB.state;
+        const isAdmin = st.authSession.role === 'admin';
+        const backButtonHtml = st.previewFromHistory
+          ? '<button type="button" id="btn-back-to-history" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer">&larr; Kembali ke History</button>'
+          : '<button type="button" data-workspace="generator" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold cursor-pointer">&larr; Kembali ke Editor</button>';
+
+        return (
+          '<main class="max-w-[1200px] w-full mx-auto px-4 py-6 flex-1 flex flex-col items-center">' +
+          '  <div class="w-full max-w-[210mm] mb-4 bg-slate-900 text-white p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-lg print:hidden">' +
+          '    <div>' +
+          '      <h2 class="text-sm font-bold">Mode Siap Cetak / Simpan PDF (Ukuran Kertas A4)</h2>' +
+          '      <p class="text-xs text-slate-300">Nomor: <strong>' + U.escHtml(st.skForm.nomorSk) + '</strong> &mdash; a.n. <strong>' + U.escHtml(st.skForm.nama) + '</strong></p>' +
+          '    </div>' +
+          '    <div class="flex items-center gap-2">' +
+                 backButtonHtml +
+                 (isAdmin
+                   ? '<button type="button" data-print-sk="1" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold cursor-pointer">Cetak / Download PDF</button>'
+                   : '') +
+          '    </div>' +
+          '  </div>' +
+             DOC.renderOfficialSKHtml() +
+          '</main>'
+        );
+      }
+
+      function renderApp() {
+        const root = document.getElementById('badak-app');
+        if (!root) return;
+        const st = KGB.state;
+
+        if (!st.authSession.isAuthenticated) {
+          root.innerHTML = renderLoginScreen();
+          bindLoginEvents();
+          return;
+        }
+
+        const isAdmin = st.authSession.role === 'admin';
+        const accHistory = getAccessibleHistory();
+
+        const adminNavTabs = isAdmin
+          ? '<button type="button" data-workspace="spreadsheet" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer ' + (st.activeWorkspace === 'spreadsheet' ? 'bg-emerald-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700/60') + '">Spreadsheet Data &amp; History <span class="px-1.5 bg-black/30 rounded text-[11px]">' + accHistory.length + ' SK</span></button>' +
+            '<button type="button" data-workspace="preview" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer ' + (st.activeWorkspace === 'preview' ? 'bg-amber-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700/60') + '">Layar Cetak A4</button>'
+          : '';
+
+        const adminHeaderTools = isAdmin
+          ? '<button type="button" data-open-modal="instansi" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium cursor-pointer">Kop &amp; Pejabat</button>' +
+            '<button type="button" id="btn-header-sync" class="px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-600 text-white border border-blue-500 text-xs font-semibold shadow cursor-pointer">' + (st.isSyncingSheets ? 'Menarik Data...' : 'Sync Google Sheet') + '</button>' +
+            '<button type="button" data-open-modal="webhook" class="px-3 py-2 rounded-xl bg-emerald-900/60 border border-emerald-500/50 text-emerald-200 text-xs font-medium cursor-pointer">' + (st.lastSyncTime ? 'Terhubung (' + st.lastSyncTime + ')' : 'Google Sheets') + '</button>'
+          : '';
+
+        const workspaceHtml =
+          st.activeWorkspace === 'spreadsheet' && isAdmin
+            ? renderSpreadsheetWorkspace()
+            : st.activeWorkspace === 'preview'
+            ? renderPreviewWorkspace()
+            : renderGeneratorWorkspace();
+
+        root.innerHTML =
+          '<div class="min-h-screen bg-slate-100 text-slate-800 flex flex-col">' +
+          '  <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg border-b border-blue-800/50 print:hidden">' +
+          '    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">' +
+          '      <div class="flex items-center gap-3.5">' +
+                   DOC.getLogoHtml('h-11 w-11 sm:h-12 sm:w-12 object-contain rounded-xl bg-white/10 p-1 border border-white/20 shadow-sm flex-shrink-0') +
+          '        <div>' +
+          '          <div class="flex items-center gap-2">' +
+          '            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Aplikasi KGB BRMP Banten</h1>' +
+          '            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">PP 5/2024 &amp; Perpres 11/2024</span>' +
+          '          </div>' +
+          '          <p class="text-xs text-slate-300">Sistem Pembuatan SK Kenaikan Gaji Berkala ASN lingkup BRMP Banten</p>' +
+          '        </div>' +
+          '      </div>' +
+          '      <div class="flex flex-wrap items-center gap-2">' +
+          '        <div class="bg-slate-800/90 p-1 rounded-xl border border-slate-700 flex items-center gap-1">' +
+          '          <button type="button" data-workspace="generator" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer ' + (st.activeWorkspace === 'generator' ? 'bg-blue-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700/60') + '">' + (isAdmin ? 'Form & Live SK KGB' : 'Data & Live SK KGB') + '</button>' +
+                     adminNavTabs +
+          '        </div>' +
+                   adminHeaderTools +
+          '        <div class="flex items-center gap-1.5 pl-1 border-l border-slate-700">' +
+          '          <span class="hidden lg:inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-bold border ' + (isAdmin ? 'bg-amber-500/20 text-amber-300 border-amber-400/40' : 'bg-blue-500/20 text-blue-200 border-blue-400/40') + '">' +
+                       (isAdmin ? 'Role: Admin' : 'User: ' + U.escHtml(st.authSession.userNip)) +
+          '          </span>' +
+          '          <button type="button" id="btn-logout" class="px-3 py-2 rounded-xl bg-red-600/90 hover:bg-red-600 text-white text-xs font-bold shadow cursor-pointer">Keluar</button>' +
+          '        </div>' +
+          '      </div>' +
+          '    </div>' +
+          '  </header>' +
+             workspaceHtml +
+          '</div>';
+
+        bindWorkspaceEvents();
+        renderModals();
+        bindModalEvents();
+      }
+
+      function bindLoginEvents() {
+        const st = KGB.state;
+        const form = document.getElementById('badak-login-form');
+        const input = document.getElementById('badak-login-input');
+        const toggleBtn = document.getElementById('badak-toggle-pass');
+        const syncBtn = document.getElementById('badak-login-sync');
+
+        if (input) {
+          input.oninput = function (e) {
+            st.loginPassword = e.target.value;
+          };
+        }
+        if (toggleBtn) {
+          toggleBtn.onclick = function () {
+            st.showLoginPassword = !st.showLoginPassword;
+            renderApp();
+          };
+        }
+        if (syncBtn) {
+          syncBtn.onclick = function () {
+            KGB.pullFromGoogleSheets(st.webhookUrl, false);
+          };
+        }
+        if (form) {
+          form.onsubmit = function (e) {
+            e.preventDefault();
+            const cleanInput = String(st.loginPassword || '').trim();
+            if (!cleanInput) {
+              st.loginError = 'Silakan masukkan password terlebih dahulu.';
+              renderApp();
+              return;
+            }
+            if (cleanInput === 'Banten0123') {
+              st.authSession = { isAuthenticated: true, role: 'admin', userNip: null, userName: 'Administrator' };
+              st.loginPassword = '';
+              st.loginError = '';
+              st.selectedNip = '';
+              st.searchQueryPegawai = '';
+              st.isPegawaiDropdownOpen = false;
+              st.userLoadedFromHistory = false;
+              st.userHistoryRecord = null;
+              st.previewFromHistory = false;
+              st.skForm = KGB.createEmptySkForm();
+              renderApp();
+              KGB.showToast('Login berhasil sebagai Administrator Aplikasi KGB BRMP Banten.');
+              return;
+            }
+            const normNip = cleanInput.replace(/\s+/g, '');
+            const matched = st.pegawaiList.find(function (emp) {
+              return String(emp.nip || '').replace(/\s+/g, '') === normNip;
+            });
+            if (matched) {
+              st.authSession = { isAuthenticated: true, role: 'user', userNip: matched.nip, userName: matched.nama };
+              st.loginPassword = '';
+              st.loginError = '';
+              KGB.applyUserModeData(matched);
+              renderApp();
+              KGB.showToast(
+                st.userLoadedFromHistory
+                  ? 'Selamat datang, ' + matched.nama + '! Menampilkan data SK KGB terakhir Anda dari Sheet History.'
+                  : 'Selamat datang, ' + matched.nama + '!'
+              );
+              return;
+            }
+            st.loginError = 'Password salah atau NIP tidak ditemukan pada Sheet Data_Pegawai. Klik Sync Data jika data baru saja ditambahkan.';
+            renderApp();
+          };
+        }
+      }
+
+      function refreshLivePreviewParts() {
+        const calcBox = document.getElementById('badak-calc-summary');
+        if (calcBox) calcBox.innerHTML = renderCalcSummaryHtml();
+        const prevBox = document.getElementById('badak-sk-preview-container');
+        if (prevBox) prevBox.innerHTML = DOC.renderOfficialSKHtml();
+      }
+
+      function bindDropdownPickEvents() {
+        const st = KGB.state;
+        const menu = document.getElementById('badak-pegawai-dropdown-menu');
+        const searchInp = document.getElementById('badak-pegawai-search-input');
+
+        document.querySelectorAll('[data-pick-nip]').forEach(function (itemBtn) {
+          itemBtn.onclick = function () {
+            const pickedNip = itemBtn.getAttribute('data-pick-nip');
+            const emp = st.pegawaiList.find(function (p) { return p.nip === pickedNip; });
+            if (emp) {
+              KGB.applyPegawaiToForm(emp);
+              st.searchQueryPegawai = emp.nama + ' (' + emp.nip + ')';
+              st.isPegawaiDropdownOpen = false;
+              renderApp();
+              KGB.showToast('Data ' + emp.nama + ' ditampilkan pada Form & Pratinjau SK KGB.');
+            }
+          };
+        });
+
+        const closeBtn = document.getElementById('badak-close-dropdown');
+        if (closeBtn && menu) {
+          closeBtn.onclick = function () {
+            st.isPegawaiDropdownOpen = false;
+            menu.classList.add('hidden');
+          };
+        }
+
+        if (searchInp && menu) {
+          searchInp.onfocus = function () {
+            st.isPegawaiDropdownOpen = true;
+            menu.innerHTML = renderDropdownListHtml();
+            menu.classList.remove('hidden');
+            bindDropdownPickEvents();
+          };
+        }
+      }
+
+      function bindWorkspaceEvents() {
+        const st = KGB.state;
+
+        document.querySelectorAll('[data-workspace]').forEach(function (btn) {
+          btn.onclick = function () {
+            const targetWs = btn.getAttribute('data-workspace');
+            if (targetWs === 'preview' && st.activeWorkspace !== 'preview') {
+              st.previewFromHistory = (st.activeWorkspace === 'spreadsheet' && st.activeSheet === 'History');
+            } else if (targetWs === 'generator') {
+              st.previewFromHistory = false;
+            }
+            st.activeWorkspace = targetWs;
+            renderApp();
+          };
+        });
+
+        document.querySelectorAll('[data-sheet-tab]').forEach(function (btn) {
+          btn.onclick = function () {
+            st.activeSheet = btn.getAttribute('data-sheet-tab');
+            renderApp();
+          };
+        });
+
+        document.querySelectorAll('[data-nav-sheet]').forEach(function (btn) {
+          btn.onclick = function () {
+            st.activeWorkspace = 'spreadsheet';
+            st.activeSheet = btn.getAttribute('data-nav-sheet') || 'Data_Pegawai';
+            renderApp();
+          };
+        });
+
+        document.querySelectorAll('[data-filter-jenis]').forEach(function (btn) {
+          btn.onclick = function () {
+            st.filterJenisPegawai = btn.getAttribute('data-filter-jenis') || 'ALL';
+            renderApp();
+          };
+        });
+
+        document.querySelectorAll('[data-export-sheet]').forEach(function (btn) {
+          btn.onclick = function () {
+            const fmt = btn.getAttribute('data-export-sheet') || 'csv';
+            exportActiveSheetFile(st.activeSheet, fmt);
+          };
+        });
+
+        document.querySelectorAll('[data-open-modal]').forEach(function (btn) {
+          btn.onclick = function () {
+            st.activeModal = btn.getAttribute('data-open-modal');
+            renderModals();
+            bindModalEvents();
+          };
+        });
+
+        document.querySelectorAll('[data-print-sk]').forEach(function (btn) {
+          btn.onclick = function () {
+            DOC.handlePrintSK();
+          };
+        });
+
+        const headerSyncBtn = document.getElementById('btn-header-sync');
+        if (headerSyncBtn) {
+          headerSyncBtn.onclick = function () {
+            KGB.pullFromGoogleSheets(st.webhookUrl, false);
+          };
+        }
+
+        const logoutBtn = document.getElementById('btn-logout');
+        if (logoutBtn) {
+          logoutBtn.onclick = function () {
+            st.authSession = { isAuthenticated: false, role: null, userNip: null, userName: null };
+            st.loginPassword = '';
+            st.loginError = '';
+            st.selectedNip = '';
+            st.searchQueryPegawai = '';
+            st.isPegawaiDropdownOpen = false;
+            st.previewFromHistory = false;
+            st.skForm = KGB.createEmptySkForm();
+            st.activeWorkspace = 'generator';
+            st.activeSheet = 'Data_Pegawai';
+            renderApp();
+          };
+        }
+
+        const backHistoryBtn = document.getElementById('btn-back-to-history');
+        if (backHistoryBtn) {
+          backHistoryBtn.onclick = function () {
+            st.previewFromHistory = false;
+            st.activeWorkspace = 'spreadsheet';
+            st.activeSheet = 'History';
+            renderApp();
+          };
+        }
+
+        // Pencarian Pegawai Single-Column Combobox
+        const searchInp = document.getElementById('badak-pegawai-search-input');
+        const menu = document.getElementById('badak-pegawai-dropdown-menu');
+        const clearBtn = document.getElementById('badak-clear-search');
+
+        if (searchInp && menu) {
+          searchInp.oninput = function (e) {
+            st.searchQueryPegawai = e.target.value;
+            st.isPegawaiDropdownOpen = true;
+            menu.innerHTML = renderDropdownListHtml();
+            menu.classList.remove('hidden');
+            bindDropdownPickEvents();
+          };
+        }
+        if (clearBtn) {
+          clearBtn.onclick = function () {
+            st.searchQueryPegawai = '';
+            st.selectedNip = '';
+            st.skForm = KGB.createEmptySkForm();
+            st.isPegawaiDropdownOpen = true;
+            renderApp();
+          };
+        }
+        bindDropdownPickEvents();
+
+        // Form text fields -> update state & live preview
+        document.querySelectorAll('[data-sk-field]').forEach(function (inp) {
+          inp.oninput = function (e) {
+            st.skForm[inp.getAttribute('data-sk-field')] = e.target.value;
+            refreshLivePreviewParts();
+          };
+        });
+
+        document.querySelectorAll('[data-sk-num]').forEach(function (inp) {
+          inp.oninput = function (e) {
+            st.skForm[inp.getAttribute('data-sk-num')] = Number(e.target.value) || 0;
+            refreshLivePreviewParts();
+          };
+        });
+
+        document.querySelectorAll('[data-sk-calc]').forEach(function (el) {
+          el.onchange = function (e) {
+            const field = el.getAttribute('data-sk-calc');
+            const val = el.tagName === 'SELECT' ? e.target.value : Number(e.target.value) || 0;
+            st.skForm[field] = val;
+
+            const jenis = field === 'jenisPegawai' ? val : st.skForm.jenisPegawai || 'PNS';
+            let gol = field === 'golongan' ? val : st.skForm.golongan;
+            const mkgLamaThn = field === 'mkgLamaTahun' ? Number(val) : Number(st.skForm.mkgLamaTahun) || 0;
+            const mkgLamaBln = field === 'mkgLamaBulan' ? Number(val) : Number(st.skForm.mkgLamaBulan) || 0;
+
+            if (field === 'jenisPegawai') {
+              gol = U.normalizeGolonganByJenis(st.skForm.golongan, jenis);
+              st.skForm.golongan = gol;
+              st.skForm.pangkat = U.getPangkatByGolAndJenis(gol, jenis);
+              st.skForm.gajiLama = U.getSalaryByGolAndMKG(gol, mkgLamaThn, jenis);
+            } else if (field === 'golongan') {
+              st.skForm.pangkat = U.getPangkatByGolAndJenis(gol, jenis);
+            } else if (field === 'mkgLamaTahun') {
+              st.skForm.gajiLama = U.getSalaryByGolAndMKG(gol, mkgLamaThn, jenis);
+            }
+
+            if (field === 'mkgBaruTahun') {
+              const manualMkg = Number(val) || 0;
+              st.skForm.mkgBaruTahun = manualMkg;
+              st.skForm.mkgBaruBulan = 0;
+              st.skForm.gajiBaru = U.getSalaryByGolAndMKG(gol, manualMkg, jenis);
+              if (st.skForm.tmtKgbLama) {
+                const diffM = Math.max(0, manualMkg * 12 - (mkgLamaThn * 12 + mkgLamaBln));
+                const nextTmt = U.addMonthsToDate(st.skForm.tmtKgbLama, diffM);
+                st.skForm.tmtKgbBaru = nextTmt;
+                st.skForm.tmtKgbBerikutnya = U.addTwoYearsDate(nextTmt);
+              }
+            } else {
+              const calc = U.calculateNextKgbDetails({
+                golongan: gol,
+                jenisPegawai: jenis,
+                mkgLamaTahun: mkgLamaThn,
+                mkgLamaBulan: mkgLamaBln,
+                tmtKgbLama: st.skForm.tmtKgbLama
+              });
+              st.skForm.mkgBaruTahun = calc.mkgBaruTahun;
+              st.skForm.mkgBaruBulan = calc.mkgBaruBulan;
+              st.skForm.gajiBaru = calc.gajiBaru;
+              if (st.skForm.tmtKgbLama) {
+                st.skForm.tmtKgbBaru = calc.tmtKgbBaru;
+                st.skForm.tmtKgbBerikutnya = calc.tmtKgbBerikutnya;
+              }
+            }
+            renderApp();
+          };
+        });
+
+        const tmtLamaInp = document.querySelector('[data-sk-tmt-lama]');
+        if (tmtLamaInp) {
+          tmtLamaInp.onchange = function (e) {
+            const newTmtLama = e.target.value;
+            const calc = U.calculateNextKgbDetails({
+              golongan: st.skForm.golongan,
+              jenisPegawai: st.skForm.jenisPegawai || 'PNS',
+              mkgLamaTahun: st.skForm.mkgLamaTahun,
+              mkgLamaBulan: st.skForm.mkgLamaBulan,
+              tmtKgbLama: newTmtLama
+            });
+            st.skForm.tmtKgbLama = newTmtLama;
+            st.skForm.mkgBaruTahun = calc.mkgBaruTahun;
+            st.skForm.mkgBaruBulan = calc.mkgBaruBulan;
+            st.skForm.gajiBaru = calc.gajiBaru;
+            st.skForm.tmtKgbBaru = calc.tmtKgbBaru;
+            st.skForm.tmtKgbBerikutnya = calc.tmtKgbBerikutnya;
+            renderApp();
+          };
+        }
+
+        const tmtBaruInp = document.querySelector('[data-sk-tmt-baru]');
+        if (tmtBaruInp) {
+          tmtBaruInp.onchange = function (e) {
+            st.skForm.tmtKgbBaru = e.target.value;
+            st.skForm.tmtKgbBerikutnya = U.addTwoYearsDate(e.target.value);
+            renderApp();
+          };
+        }
+
+        const recalcBtn = document.getElementById('btn-recalc-kgb');
+        if (recalcBtn) {
+          recalcBtn.onclick = function () {
+            const calc = U.calculateNextKgbDetails({
+              golongan: st.skForm.golongan,
+              jenisPegawai: st.skForm.jenisPegawai || 'PNS',
+              mkgLamaTahun: st.skForm.mkgLamaTahun,
+              mkgLamaBulan: st.skForm.mkgLamaBulan,
+              tmtKgbLama: st.skForm.tmtKgbLama
+            });
+            st.skForm.mkgBaruTahun = calc.mkgBaruTahun;
+            st.skForm.mkgBaruBulan = calc.mkgBaruBulan;
+            st.skForm.gajiBaru = calc.gajiBaru;
+            st.skForm.tmtKgbBaru = calc.tmtKgbBaru;
+            st.skForm.tmtKgbBerikutnya = calc.tmtKgbBerikutnya;
+            renderApp();
+            KGB.showToast('Perhitungan KGB Baru diperbarui otomatis.');
+          };
+        }
+
+        document.querySelectorAll('[data-check]').forEach(function (chk) {
+          chk.onchange = function (e) {
+            st[chk.getAttribute('data-check')] = e.target.checked;
+            refreshLivePreviewParts();
+          };
+        });
+
+        const saveHistBtn = document.getElementById('btn-save-history');
+        if (saveHistBtn) {
+          saveHistBtn.onclick = async function () {
+            if (st.authSession.role !== 'admin') return;
+            const f = st.skForm;
+            if (!f.nip || !f.nama || !f.nomorSk) {
+              KGB.showToast('Mohon lengkapi Nomor SK, NIP, dan Nama Pegawai terlebih dahulu.', 'error');
+              return;
+            }
+            const now = new Date();
+            const pad = function (n) { return String(n).padStart(2, '0'); };
+            const ts = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+
+            const newRec = {
+              id: 'HIST-' + Date.now(),
+              timestamp: ts,
+              nomorSk: f.nomorSk,
+              tanggalSk: f.tanggalSk,
+              nip: f.nip,
+              karpeg: f.karpeg || '-',
+              nama: f.nama,
+              jenisPegawai: f.jenisPegawai || 'PNS',
+              ttl: f.ttl,
+              pangkat: f.pangkat,
+              golongan: f.golongan,
+              jabatan: f.jabatan,
+              unitKerja: f.unitKerja,
+              gajiLama: Number(f.gajiLama),
+              noSkLama: f.noSkLama,
+              tglSkLama: f.tglSkLama,
+              tmtKgbLama: f.tmtKgbLama,
+              pejabatSkLama: f.pejabatSkLama,
+              mkgLamaTahun: Number(f.mkgLamaTahun),
+              mkgLamaBulan: Number(f.mkgLamaBulan),
+              gajiBaru: Number(f.gajiBaru),
+              terbilangBaru: U.angkaKeTerbilang(f.gajiBaru),
+              mkgBaruTahun: Number(f.mkgBaruTahun),
+              mkgBaruBulan: Number(f.mkgBaruBulan),
+              tmtKgbBaru: f.tmtKgbBaru,
+              tmtKgbBerikutnya: f.tmtKgbBerikutnya,
+              pejabatNama: st.instansiConfig.pejabatNama,
+              pejabatNip: st.instansiConfig.pejabatNip,
+              pejabatPangkat: st.instansiConfig.pejabatPangkat,
+              pejabatJabatan: st.instansiConfig.pejabatJabatan,
+              kotaPenetapan: st.instansiConfig.kota,
+              syncStatus: 'Tersimpan di Sheet History'
+            };
+
+            if (st.webhookUrl && st.webhookUrl.startsWith('https://')) {
+              try {
+                await fetch(st.webhookUrl, {
+                  method: 'POST',
+                  mode: 'no-cors',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify(Object.assign({}, newRec, { updateMaster: st.updateMasterOnSave }))
+                });
+                newRec.syncStatus = 'Tersinkron ke Google Sheets & Lokal';
+              } catch (err) {}
+            }
+
+            st.historyList = [newRec].concat(st.historyList.filter(function (x) { return x.id !== 'HIST-001'; }));
+            KGB.persistHistory();
+
+            if (st.updateMasterOnSave) {
+              st.pegawaiList = st.pegawaiList.map(function (emp) {
+                return emp.nip === f.nip
+                  ? Object.assign({}, emp, {
+                      mkgTahun: Number(f.mkgBaruTahun),
+                      mkgBulan: Number(f.mkgBaruBulan),
+                      gajiLama: Number(f.gajiBaru),
+                      noSkLama: f.nomorSk,
+                      tglSkLama: f.tanggalSk,
+                      tmtKgbLama: f.tmtKgbBaru
+                    })
+                  : emp;
+              });
+            }
+
+            renderApp();
+            KGB.showToast('SK KGB a.n. ' + f.nama + ' berhasil direkam ke Sheet History!', 'success', {
+              label: 'Lihat di Sheet History',
+              onClick: function () {
+                st.activeWorkspace = 'spreadsheet';
+                st.activeSheet = 'History';
+                st.filterJenisPegawai = 'ALL';
+                st.sheetSearch = '';
+                renderApp();
+              }
+            });
+          };
+        }
+
+        // Spreadsheet actions
+        const sheetSearch = document.getElementById('badak-sheet-search');
+        if (sheetSearch) {
+          sheetSearch.oninput = function (e) {
+            const cursorPos = e.target.selectionStart || 0;
+            st.sheetSearch = e.target.value;
+            renderApp();
+            const refreshedSearch = document.getElementById('badak-sheet-search');
+            if (refreshedSearch) {
+              refreshedSearch.focus();
+              try {
+                refreshedSearch.setSelectionRange(cursorPos, cursorPos);
+              } catch (err) {}
+            }
+          };
+        }
+
+        document.querySelectorAll('[data-karpeg-nip]').forEach(function (inp) {
+          inp.oninput = function (e) {
+            const nip = inp.getAttribute('data-karpeg-nip');
+            const val = e.target.value;
+            st.karpegLocalMap[nip] = val;
+            KGB.persistKarpegMap();
+            st.pegawaiList = st.pegawaiList.map(function (p) { return p.nip === nip ? Object.assign({}, p, { karpeg: val }) : p; });
+          };
+        });
+
+        document.querySelectorAll('[data-buat-sk-nip]').forEach(function (btn) {
+          btn.onclick = function () {
+            const nip = btn.getAttribute('data-buat-sk-nip');
+            const emp = st.pegawaiList.find(function (p) { return p.nip === nip; });
+            if (emp) {
+              KGB.applyPegawaiToForm(emp);
+              st.searchQueryPegawai = emp.nama + ' (' + emp.nip + ')';
+              st.activeWorkspace = 'generator';
+              renderApp();
+              KGB.showToast('Data ' + emp.nama + ' dimuat ke Form Pembuatan SK KGB.');
+            }
+          };
+        });
+
+        document.querySelectorAll('[data-load-hist]').forEach(function (btn) {
+          btn.onclick = function () {
+            const hid = btn.getAttribute('data-load-hist');
+            const h = st.historyList.find(function (x) { return x.id === hid; });
+            if (h) {
+              const matchedEmp = st.pegawaiList.find(function (p) { return String(p.nip || '').trim() === String(h.nip || '').trim(); });
+              KGB.applyHistoryRecordToForm(h, matchedEmp);
+              st.previewFromHistory = true;
+              st.activeWorkspace = 'preview';
+              renderApp();
+            }
+          };
+        });
+
+        st.customModules.forEach(function (m) {
+          if (typeof m.onAfterRender === 'function') {
+            try { m.onAfterRender(KGB); } catch (e) {}
+          }
+        });
+      }
+
+      function exportActiveSheetFile(sheetName, format) {
+        const accPegawai = getAccessiblePegawai();
+        const accHistory = getAccessibleHistory();
+        let headers = [];
+        let rows = [];
+
+        if (sheetName === 'Data_Pegawai') {
+          headers = [
+            'NIP', 'Nama Lengkap', 'Jenis Pegawai', 'Tempat/Tgl Lahir', 'Pangkat', 'Golongan',
+            'Jabatan', 'Unit Kerja', 'MKG Tahun', 'MKG Bulan', 'Gaji Pokok Lama',
+            'No SK Terakhir', 'Tgl SK Terakhir', 'TMT KGB Terakhir', 'Pejabat SK Lama', 'Karpeg'
+          ];
+          rows = accPegawai.map(function (p) {
+            return [
+              "'" + p.nip, p.nama, p.jenisPegawai || 'PNS', p.ttl, p.pangkat, p.golongan,
+              p.jabatan, p.unitKerja, p.mkgTahun, p.mkgBulan, p.gajiLama,
+              p.noSkLama, p.tglSkLama, p.tmtKgbLama, p.pejabatSkLama, p.karpeg || '-'
+            ];
+          });
+        } else if (sheetName === 'History') {
+          headers = [
+            'Timestamp', 'Nomor SK KGB', 'Tanggal SK', 'NIP', 'Nama Pegawai', 'Jenis Pegawai',
+            'Pangkat', 'Golongan', 'Jabatan', 'Unit Kerja', 'Gaji Pokok Lama',
+            'Gaji Pokok Baru', 'Terbilang Gaji Baru', 'MKG Baru (Tahun)', 'MKG Baru (Bulan)',
+            'TMT KGB Baru', 'TMT KGB Berikutnya', 'Pejabat Penandatangan',
+            'Pejabat SK Lama', 'No SK Lama', 'Tgl SK Lama', 'TMT Gaji Lama',
+            'MKG Lama (Tahun)', 'MKG Lama (Bulan)', 'Karpeg'
+          ];
+          rows = accHistory.map(function (h) {
+            return [
+              h.timestamp, h.nomorSk, h.tanggalSk, "'" + h.nip, h.nama, h.jenisPegawai || 'PNS',
+              h.pangkat, h.golongan, h.jabatan, h.unitKerja, h.gajiLama,
+              h.gajiBaru, h.terbilangBaru, h.mkgBaruTahun, h.mkgBaruBulan,
+              h.tmtKgbBaru, h.tmtKgbBerikutnya, h.pejabatNama,
+              h.pejabatSkLama || '', h.noSkLama || '', h.tglSkLama || '', h.tmtKgbLama || '',
+              h.mkgLamaTahun !== undefined ? h.mkgLamaTahun : 0,
+              h.mkgLamaBulan !== undefined ? h.mkgLamaBulan : 0,
+              h.karpeg || ''
+            ];
+          });
+        } else {
+          return;
+        }
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        if (format === 'xls') {
+          const tableHtml =
+            '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">' +
+            '<head><meta charset="UTF-8"></head><body><table border="1"><thead><tr>' +
+            headers.map(function (h) { return '<th style="background:#1e3a8a;color:#ffffff;font-weight:bold;padding:6px;">' + U.escHtml(h) + '</th>'; }).join('') +
+            '</tr></thead><tbody>' +
+            rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td style="padding:4px;">' + U.escHtml(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
+            '</tbody></table></body></html>';
+          const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = sheetName + '_KGB_BRMP_Banten_' + dateTag + '.xls';
+          a.click();
+          URL.revokeObjectURL(url);
+          KGB.showToast('Sheet ' + sheetName + ' berhasil diunduh dalam format Excel (.xls).');
+        } else {
+          const escCsv = function (val) { return '"' + String(val === null || val === undefined ? '' : val).replace(/"/g, '""') + '"'; };
+          const csvContent = '\uFEFF' + [headers.map(escCsv).join(',')].concat(rows.map(function (r) { return r.map(escCsv).join(','); })).join('\n');
+          const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = sheetName + '_KGB_BRMP_Banten_' + dateTag + '.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+          KGB.showToast('Sheet ' + sheetName + ' berhasil diunduh dalam format CSV.');
+        }
+      }
+
+      function renderModals() {
+        const modalRoot = document.getElementById('badak-modal-root');
+        if (!modalRoot) return;
+        const st = KGB.state;
+
+        if (!st.activeModal) {
+          modalRoot.innerHTML = '';
+          return;
+        }
+
+        if (st.activeModal === 'instansi') {
+          const cfg = st.instansiConfig;
+          modalRoot.innerHTML =
+            '<div class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">' +
+            '  <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">' +
+            '    <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">' +
+            '      <h3 class="font-bold text-base">Pengaturan Kop Surat Instansi &amp; Pejabat Penandatangan SK</h3>' +
+            '      <button type="button" id="btn-close-modal" class="text-white/70 hover:text-white font-bold text-lg">&times;</button>' +
+            '    </div>' +
+            '    <div class="p-6 space-y-3.5 text-xs max-h-[80vh] overflow-y-auto">' +
+            '      <div><label class="block font-semibold text-slate-700 mb-1">Baris 1 Kop Surat (Kementerian)</label><input type="text" data-instansi-field="pemerintah" value="' + U.escHtml(cfg.pemerintah) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-bold" /></div>' +
+            '      <div><label class="block font-semibold text-slate-700 mb-1">Baris 2 Kop Surat (Eselon I / Badan)</label><input type="text" data-instansi-field="unitInduk" value="' + U.escHtml(cfg.unitInduk) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-bold" /></div>' +
+            '      <div><label class="block font-semibold text-slate-700 mb-1">Baris 3 Kop Surat (Satuan Kerja / Balai)</label><input type="text" data-instansi-field="unitkERJA" value="' + U.escHtml(cfg.unitkERJA || '') + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-bold" /></div>' +
+            '      <div><label class="block font-semibold text-slate-700 mb-1">Alamat Lengkap Kop</label><input type="text" data-instansi-field="alamat" value="' + U.escHtml(cfg.alamat) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>' +
+            '      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '        <div><label class="block font-semibold text-slate-700 mb-1">Telepon &amp; Fax</label><input type="text" data-instansi-field="teleponFax" value="' + U.escHtml(cfg.teleponFax || '') + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>' +
+            '        <div><label class="block font-semibold text-slate-700 mb-1">Website &amp; E-mail</label><input type="text" data-instansi-field="telepon" value="' + U.escHtml(cfg.telepon || '') + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>' +
+            '        <div><label class="block font-semibold text-slate-700 mb-1">Kota Penetapan</label><input type="text" data-instansi-field="kota" value="' + U.escHtml(cfg.kota) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>' +
+            '        <div><label class="block font-semibold text-slate-700 mb-1">Jabatan Pejabat Penandatangan</label><input type="text" data-instansi-field="pejabatJabatan" value="' + U.escHtml(cfg.pejabatJabatan) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>' +
+            '        <div><label class="block font-semibold text-slate-700 mb-1">Nama Pejabat Penandatangan</label><input type="text" data-instansi-field="pejabatNama" value="' + U.escHtml(cfg.pejabatNama) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-bold" /></div>' +
+            '        <div><label class="block font-semibold text-slate-700 mb-1">NIP Pejabat Penandatangan</label><input type="text" data-instansi-field="pejabatNip" value="' + U.escHtml(cfg.pejabatNip) + '" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono" /></div>' +
+            '      </div>' +
+            '      <div class="flex justify-end pt-3"><button type="button" id="btn-save-instansi" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">Simpan &amp; Terapkan ke SK</button></div>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>';
+          return;
+        }
+
+        if (st.activeModal === 'webhook') {
+          modalRoot.innerHTML =
+            '<div class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">' +
+            '  <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">' +
+            '    <div class="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white px-6 py-4 flex items-center justify-between">' +
+            '      <div>' +
+            '        <h3 class="font-bold text-base">Integrasi Google Spreadsheet &amp; Script Code.gs (25 Kolom A–Y)</h3>' +
+            '        <p class="text-xs text-emerald-200">Sinkronisasi 2 arah antara aplikasi dengan Google Sheets Data_Pegawai &amp; History</p>' +
+            '      </div>' +
+            '      <button type="button" id="btn-close-modal" class="text-white/70 hover:text-white font-bold text-lg">&times;</button>' +
+            '    </div>' +
+            '    <div class="p-6 overflow-y-auto space-y-4 text-xs flex-1">' +
+            '      <div class="p-4 rounded-xl bg-slate-50 border border-slate-300 space-y-3">' +
+            '        <div>' +
+            '          <label class="block font-bold text-slate-800 mb-1">URL Web App Google Apps Script:</label>' +
+            '          <div class="flex flex-col sm:flex-row gap-2">' +
+            '            <input type="url" id="inp-webhook-url" value="' + U.escHtml(st.webhookUrl) + '" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs" />' +
+            '            <button type="button" id="btn-modal-sync" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">Tarik Data Google Sheets</button>' +
+            '          </div>' +
+            '        </div>' +
+            '      </div>' +
+            '      <div>' +
+            '        <div class="flex items-center justify-between mb-1.5">' +
+            '          <span class="font-bold text-slate-700">Kode Google Apps Script (<code>Code.gs</code>) — 25 Kolom History (A–Y):</span>' +
+            '          <button type="button" id="btn-copy-codegs" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer">Salin Kode Code.gs</button>' +
+            '        </div>' +
+            '        <pre class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl overflow-x-auto font-mono text-[11px] leading-relaxed max-h-64">' + U.escHtml(KGB.GOOGLE_APPS_SCRIPT_CODE) + '</pre>' +
+            '      </div>' +
+            '    </div>' +
+            '    <div class="bg-slate-100 px-6 py-3 border-t border-slate-200 flex justify-end">' +
+            '      <button type="button" id="btn-close-modal-footer" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer">Tutup</button>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>';
+        }
+      }
+
+      function bindModalEvents() {
+        const st = KGB.state;
+        const closeModal = function () {
+          st.activeModal = null;
+          renderModals();
+        };
+
+        const closeBtn = document.getElementById('btn-close-modal');
+        if (closeBtn) closeBtn.onclick = closeModal;
+        const closeFooterBtn = document.getElementById('btn-close-modal-footer');
+        if (closeFooterBtn) closeFooterBtn.onclick = closeModal;
+
+        document.querySelectorAll('[data-instansi-field]').forEach(function (inp) {
+          inp.oninput = function (e) {
+            st.instansiConfig[inp.getAttribute('data-instansi-field')] = e.target.value;
+          };
+        });
+
+        const saveInstansiBtn = document.getElementById('btn-save-instansi');
+        if (saveInstansiBtn) {
+          saveInstansiBtn.onclick = function () {
+            st.activeModal = null;
+            renderApp();
+            KGB.showToast('Pengaturan Kop Surat & Pejabat berhasil diperbarui.');
+          };
+        }
+
+        const webhookInp = document.getElementById('inp-webhook-url');
+        if (webhookInp) {
+          webhookInp.oninput = function (e) {
+            st.webhookUrl = e.target.value;
+            try { localStorage.setItem('brmp_kgb_webhook_url', e.target.value); } catch (err) {}
+          };
+        }
+
+        const modalSyncBtn = document.getElementById('btn-modal-sync');
+        if (modalSyncBtn) {
+          modalSyncBtn.onclick = function () {
+            KGB.pullFromGoogleSheets(st.webhookUrl, false);
+          };
+        }
+
+        const copyCodeBtn = document.getElementById('btn-copy-codegs');
+        if (copyCodeBtn) {
+          copyCodeBtn.onclick = function () {
+            const ta = document.createElement('textarea');
+            ta.value = KGB.GOOGLE_APPS_SCRIPT_CODE;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            KGB.showToast('Kode Google Apps Script (Code.gs) berhasil disalin!');
+          };
+        }
+      }
+
+      window.BADAK_UI = {
+        render: renderApp
+      };
+
+      renderApp();
+    })();
+  </script>
+
+  <!-- =========================================================================
+       AREA TEMPEL MODUL TAMBAHAN (DITEMPEL TEPAT DI ATAS </body>)
+       ========================================================================= -->
+  <script>
+    (function () {
+      if (!window.BADAK_KGB) return;
+      window.BADAK_KGB.registerModule({
+        id: 'modul-persistensi-history',
+        onInit: function (api) {
+          // Cadangkan rekaman History ke IndexedDB sebagai perlindungan ekstra di iframe Google Sites
+          try {
+            const req = indexedDB.open('BADAK_KGB_DB', 1);
+            req.onupgradeneeded = function (ev) {
+              const db = ev.target.result;
+              if (!db.objectStoreNames.contains('store')) {
+                db.createObjectStore('store');
+              }
+            };
+            req.onsuccess = function (ev) {
+              const db = ev.target.result;
+              const tx = db.transaction('store', 'readonly');
+              const getReq = tx.objectStore('store').get('historyList');
+              getReq.onsuccess = function () {
+                const saved = getReq.result;
+                if (Array.isArray(saved) && saved.length > 0 && api.state.historyList.length <= 1) {
+                  api.state.historyList = saved;
+                  api.persistHistory();
+                  if (window.BADAK_UI) window.BADAK_UI.render();
+                }
+              };
+            };
+          } catch (e) {}
+        },
+        onAfterRender: function (api) {
+          try {
+            const req = indexedDB.open('BADAK_KGB_DB', 1);
+            req.onsuccess = function (ev) {
+              const db = ev.target.result;
+              if (db.objectStoreNames.contains('store')) {
+                const tx = db.transaction('store', 'readwrite');
+                tx.objectStore('store').put(api.state.historyList, 'historyList');
+              }
+            };
+          } catch (e) {}
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
