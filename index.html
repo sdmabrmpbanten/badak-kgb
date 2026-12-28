@@ -2053,7 +2053,7 @@
               renderApp();
               return;
             }
-            if (cleanInput === 'Banten0123') {
+            if (cleanInput === '') {
               st.authSession = { isAuthenticated: true, role: 'admin', userNip: null, userName: 'Administrator' };
               st.loginPassword = '';
               st.loginError = '';
@@ -2798,5 +2798,3837 @@
       });
     })();
   </script>
+  <!-- =========================================================================
+     MODUL KEAMANAN SIBER BADAK KGB (BRMP BANTEN) — SIAP TEMPEL DI ATAS </body>
+     Versi   : 2.1 (Defensive Security Hardening - Standar BADAK Security Suite)
+     Kompat. : BADAK KGB Google Sites (Single-File HTML + Iframe Google Sites)
+     Catatan : Tempel seluruh blok <style> dan <script> ini tepat di atas </body>
+               pada index.html tanpa perlu menulis ulang HTML aplikasi utama.
+     ========================================================================= -->
+<style id="badak-sec-styles">
+  /* 1. Blokir cetak via Ctrl+P / menu browser untuk mode Non-Admin (Pegawai / Guest) */
+  #badak-sec-print-blocked-msg {
+    display: none;
+  }
+  @media print {
+    body.badak-sec-no-print #badak-app,
+    body.badak-sec-no-print #sk-printable-area,
+    body.badak-sec-no-print #badak-modal-root,
+    body.badak-sec-no-print #badak-sec-modal-root,
+    body.badak-sec-no-print #badak-sec-banner-root {
+      display: none !important;
+      visibility: hidden !important;
+    }
+    body.badak-sec-no-print #badak-sec-print-blocked-msg {
+      display: flex !important;
+      visibility: visible !important;
+      position: fixed;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24mm;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 13pt;
+      line-height: 1.6;
+      z-index: 999999;
+    }
+  }
+
+  /* 2. Watermark diagonal CSS murni untuk pratinjau SK pada mode Pegawai (User) */
+  #sk-printable-area.badak-sec-watermarked {
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .badak-sec-wm-layer {
+    position: absolute;
+    inset: -30%;
+    pointer-events: none;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    transform: rotate(-32deg);
+    opacity: 0.11;
+    overflow: hidden;
+  }
+  .badak-sec-wm-row {
+    white-space: nowrap;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #0f172a;
+    text-transform: uppercase;
+  }
+</style>
+
+<script id="badak-security-module">
+  (function () {
+    'use strict';
+
+    // Pastikan modul inti aplikasi BADAK KGB sudah termuat
+    if (!window.BADAK_KGB || !window.BADAK_UTILS) return;
+    if (window.__BADAK_KGB_SECURITY_LOADED__) return;
+    window.__BADAK_KGB_SECURITY_LOADED__ = true;
+
+    const U = window.BADAK_UTILS;
+    const KGB = window.BADAK_KGB;
+    const DOC = window.BADAK_SK_DOC;
+
+    // =========================================================================
+    // 1. KONFIGURASI KEAMANAN TERPUSAT
+    // =========================================================================
+    // PENTING:
+    // Untuk menutup temuan [KRITIS-01] (password plaintext hardcoded), login
+    // sebagai Admin -> klik tombol "Keamanan" -> tab "Hash Admin (SHA-256)",
+    // buat hash password baru, lalu tempel hasil 64-karakter hex ke
+    // ADMIN_PASSWORD_SHA256 di bawah ini. Setelah itu hapus pengecekan
+    // password plaintext lama di index.html.
+    const SECURITY_CONFIG = Object.freeze({
+      VERSION: '2.1.0',
+      APP_SALT: 'BADAK-KGB-BRMP-BANTEN-2026-V2',
+      ADMIN_PASSWORD_SHA256: 'e1b1b20c9f1c0f24059ef2511395051b8890dd44a32bbf192b0e31a825257340', // Tempel hash SHA-256 hex (64 karakter) di sini
+      MAX_LOGIN_ATTEMPTS: 5,
+      LOCKOUT_MS: 5 * 60 * 1000,            // Kunci 5 menit setelah 5x gagal
+      LOCKOUT_ESCALATED_MS: 15 * 60 * 1000, // Kunci 15 menit jika lockout berulang
+      IDLE_TIMEOUT_MS: 15 * 60 * 1000,      // Auto-logout setelah 15 menit idle
+      IDLE_WARN_MS: 60 * 1000,              // Peringatan 60 detik sebelum auto-logout
+      ABSOLUTE_SESSION_MS: 4 * 60 * 60 * 1000, // Batas sesi maksimal 4 jam
+      SAVE_COOLDOWN_MS: 2500,               // Anti double-submit simpan SK (2,5 detik)
+      MAX_AUDIT_LOGS: 100,
+      ALLOWED_WEBHOOK_HOSTS: Object.freeze([
+        'script.google.com',
+        'script.googleusercontent.com'
+      ]),
+      ALLOWED_LOGO_HOSTS: Object.freeze([
+        'pertanian.go.id',
+        'brmp.pertanian.go.id',
+        'lh3.googleusercontent.com',
+        'drive.google.com'
+      ]),
+      DEFAULT_SAFE_WEBHOOK:
+        'https://script.google.com/macros/s/AKfycbzpIlSos5blpGFsWhZ-jH8mZNGyaLIqzRaWBOM8jgxxAi-wFkjySLN1vcme4z7ETXHGCA/exec',
+      STORAGE_KEYS: Object.freeze({
+        LOCKOUT: 'badak_kgb_sec_lock_v2',
+        AUDIT: 'badak_kgb_sec_audit_v2',
+        PREFS: 'badak_kgb_sec_prefs_v2'
+      })
+    });
+
+    // =========================================================================
+    // 2. TEMPLATE CODE.GS TERHARDENING (SERVER-SIDE AUTH + RBAC + ANTI-INJECTION)
+    // =========================================================================
+    const HARDENED_CODE_GS_TEMPLATE = [
+      '// =========================================================================',
+      '// CODE.GS TERHARDENING — BADAK KGB BRMP BANTEN (SERVER-SIDE AUTH & RBAC)',
+      '// Simpan di Project Settings -> Script Properties:',
+      '//   ADMIN_SALT      : string acak minimal 16 karakter',
+      '//   ADMIN_PASS_HASH : SHA-256 hex dari (ADMIN_SALT + ":" + passwordAdminBaru)',
+      '//   TOKEN_SECRET    : string acak minimal 32 karakter',
+      '// =========================================================================',
+      '',
+      'function sha256Hex_(text) {',
+      '  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8);',
+      '  return bytes.map(function (b) { return ("0" + (b & 0xff).toString(16)).slice(-2); }).join("");',
+      '}',
+      '',
+      'function timingSafeEqual_(a, b) {',
+      '  a = String(a || ""); b = String(b || "");',
+      '  if (a.length !== b.length) return false;',
+      '  var diff = 0;',
+      '  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);',
+      '  return diff === 0;',
+      '}',
+      '',
+      'function safeCell_(val) {',
+      '  if (typeof val === "number") return val;',
+      '  var s = String(val === null || val === undefined ? "" : val);',
+      '  if (s === "-") return s;',
+      '  if (/^[\\t\\r]*[=+@]/.test(s) || /^[\\t\\r]*-[^\\s]/.test(s)) return "\'" + s;',
+      '  return s;',
+      '}',
+      '',
+      'function signToken_(role, nip) {',
+      '  var secret = PropertiesService.getScriptProperties().getProperty("TOKEN_SECRET");',
+      '  var payload = Utilities.base64EncodeWebSafe(JSON.stringify({',
+      '    role: role, nip: nip || "", exp: Date.now() + (2 * 60 * 60 * 1000)',
+      '  }));',
+      '  var sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret));',
+      '  return payload + "." + sig;',
+      '}',
+      '',
+      'function verifyToken_(token) {',
+      '  try {',
+      '    var parts = String(token || "").split(".");',
+      '    if (parts.length !== 2) return null;',
+      '    var secret = PropertiesService.getScriptProperties().getProperty("TOKEN_SECRET");',
+      '    var expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(parts[0], secret));',
+      '    if (!timingSafeEqual_(parts[1], expected)) return null;',
+      '    var data = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString());',
+      '    if (!data || Date.now() > data.exp) return null;',
+      '    return data;',
+      '  } catch (e) { return null; }',
+      '}',
+      '',
+      'function logAudit_(action, actor, detail) {',
+      '  var ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '  var sh = ss.getSheetByName("Audit_Log") || ss.insertSheet("Audit_Log");',
+      '  if (sh.getLastRow() === 0) sh.appendRow(["Timestamp", "Aksi", "Aktor", "Detail"]);',
+      '  sh.appendRow([new Date().toISOString(), safeCell_(action), safeCell_(actor), safeCell_(detail)]);',
+      '}',
+      '',
+      'function jsonOut_(obj) {',
+      '  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);',
+      '}',
+      '',
+      '// Tutup akses dump data anonim via GET',
+      'function doGet() {',
+      '  return jsonOut_({ status: "error", message: "Akses langsung ditolak. Gunakan POST terautentikasi." });',
+      '}',
+      '',
+      'function doPost(e) {',
+      '  var lock = LockService.getScriptLock();',
+      '  try {',
+      '    lock.waitLock(10000);',
+      '    var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");',
+      '    var action = String(body.action || "");',
+      '    var props = PropertiesService.getScriptProperties();',
+      '',
+      '    if (action === "login") {',
+      '      var cred = String(body.credential || "").trim();',
+      '      var salt = props.getProperty("ADMIN_SALT") || "";',
+      '      var expectedHash = props.getProperty("ADMIN_PASS_HASH") || "";',
+      '      if (expectedHash && timingSafeEqual_(sha256Hex_(salt + ":" + cred), expectedHash)) {',
+      '        logAudit_("LOGIN_ADMIN", "ADMIN", "Login sukses");',
+      '        return jsonOut_({ status: "success", role: "admin", token: signToken_("admin", "") });',
+      '      }',
+      '      var cleanNip = cred.replace(/\\s+/g, "");',
+      '      if (/^\\d{18}$/.test(cleanNip)) {',
+      '        var ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '        var shP = ss.getSheetByName("Data_Pegawai");',
+      '        var vals = shP ? shP.getDataRange().getDisplayValues() : [];',
+      '        for (var i = 1; i < vals.length; i++) {',
+      '          if (String(vals[i][0]).replace(/^\'/, "").trim() === cleanNip) {',
+      '            logAudit_("LOGIN_USER", cleanNip, "Login pegawai sukses");',
+      '            return jsonOut_({ status: "success", role: "user", nip: cleanNip, token: signToken_("user", cleanNip) });',
+      '          }',
+      '        }',
+      '      }',
+      '      logAudit_("LOGIN_FAIL", "ANON", "Kredensial ditolak");',
+      '      return jsonOut_({ status: "error", message: "Kredensial tidak valid." });',
+      '    }',
+      '',
+      '    var session = verifyToken_(body.token);',
+      '    if (!session) return jsonOut_({ status: "error", message: "Token tidak valid atau kedaluwarsa." });',
+      '',
+      '    if (action === "saveHistory") {',
+      '      if (session.role !== "admin") {',
+      '        logAudit_("FORBIDDEN_SAVE", session.nip || "USER", "Percobaan tulis tanpa hak Admin");',
+      '        return jsonOut_({ status: "error", message: "Hanya Admin yang dapat menyimpan SK KGB." });',
+      '      }',
+      '      if (!body.nomorSk || String(body.nomorSk).indexOf("****") !== -1) {',
+      '        return jsonOut_({ status: "error", message: "Nomor SK masih mengandung placeholder ****." });',
+      '      }',
+      '      var ss2 = SpreadsheetApp.getActiveSpreadsheet();',
+      '      var shH = ss2.getSheetByName("History") || ss2.insertSheet("History");',
+      '      shH.appendRow([',
+      '        safeCell_(body.timestamp), safeCell_(body.nomorSk), safeCell_(body.tanggalSk),',
+      '        "\'" + String(body.nip || "").replace(/[^0-9]/g, ""), safeCell_(body.nama),',
+      '        safeCell_(body.jenisPegawai || "PNS"), safeCell_(body.pangkat), safeCell_(body.golongan),',
+      '        safeCell_(body.jabatan), safeCell_(body.unitKerja), Number(body.gajiLama) || 0,',
+      '        Number(body.gajiBaru) || 0, safeCell_(body.terbilangBaru), Number(body.mkgBaruTahun) || 0,',
+      '        Number(body.mkgBaruBulan) || 0, safeCell_(body.tmtKgbBaru), safeCell_(body.tmtKgbBerikutnya),',
+      '        safeCell_(body.pejabatNama), safeCell_(body.pejabatSkLama), safeCell_(body.noSkLama),',
+      '        safeCell_(body.tglSkLama), safeCell_(body.tmtKgbLama), Number(body.mkgLamaTahun) || 0,',
+      '        Number(body.mkgLamaBulan) || 0, safeCell_(body.karpeg)',
+      '      ]);',
+      '      logAudit_("SAVE_HISTORY", "ADMIN", safeCell_(body.nomorSk));',
+      '      return jsonOut_({ status: "success" });',
+      '    }',
+      '',
+      '    return jsonOut_({ status: "error", message: "Aksi tidak dikenal." });',
+      '  } catch (err) {',
+      '    return jsonOut_({ status: "error", message: "Kesalahan server internal." });',
+      '  } finally {',
+      '    try { lock.releaseLock(); } catch (ignore) {}',
+      '  }',
+      '}'
+    ].join('\n');
+
+    // =========================================================================
+    // 3. STATE INTERNAL KEAMANAN (TERISOLASI DALAM CLOSURE — TIDAK DI WINDOW)
+    // =========================================================================
+    let sessionProof = null; // { token, role, userNip, issuedAt, lastActivity }
+    let wasAuthenticated = false;
+    let isProcessingLoginSubmit = false;
+    let loginIntentUntil = 0;
+    let lastSaveAttemptAt = 0;
+    let lastActivityPingAt = 0;
+    let secModalOpen = false;
+    let secModalTab = 'status'; // 'status' | 'hash' | 'audit' | 'codegs'
+    let pendingCachePurgeConfirm = false;
+    let pendingAuditClearConfirm = false;
+    let idleBannerShown = false;
+    let generatedHashPreview = '';
+    let generatedStrengthInfo = null;
+    let fieldsetObserver = null;
+    let prefs = loadPrefs();
+
+    // =========================================================================
+    // 4. UTILITAS KRIPTOGRAFI, SANITASI, ALLOWLIST & DEEP FREEZE
+    // =========================================================================
+    function generateCryptoToken(byteLen) {
+      const len = byteLen || 24;
+      const bytes = new Uint8Array(len);
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        window.crypto.getRandomValues(bytes);
+      } else {
+        for (let i = 0; i < len; i++) {
+          bytes[i] = Math.floor(Math.random() * 256);
+        }
+      }
+      return Array.from(bytes)
+        .map(function (b) { return ('0' + b.toString(16)).slice(-2); })
+        .join('');
+    }
+
+    // Fallback SHA-256 murni JS (FIPS 180-4) bila dijalankan di konteks non-HTTPS / file://
+    function sha256FallbackSync(asciiInput) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      // Konversi UTF-8 ke byte string
+      const str = unescape(encodeURIComponent(String(asciiInput)));
+      const maxWord = Math.pow(2, 32);
+      const words = [];
+      const bitLength = str.length * 8;
+      let i, j;
+
+      const hash = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+      ];
+      const k = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+
+      for (i = 0; i < str.length; i++) {
+        words[i >> 2] |= str.charCodeAt(i) << ((3 - (i % 4)) * 8);
+      }
+      words[str.length >> 2] |= 0x80 << ((3 - (str.length % 4)) * 8);
+      words[(((str.length + 8) >> 6) + 1) * 16 - 2] = Math.floor(bitLength / maxWord);
+      words[(((str.length + 8) >> 6) + 1) * 16 - 1] = bitLength;
+
+      for (j = 0; j < words.length;) {
+        const w = words.slice(j, (j += 16));
+        const oldHash = hash.slice(0);
+
+        for (i = 0; i < 64; i++) {
+          const w15 = w[i - 15];
+          const w2 = w[i - 2];
+          const a = hash[0];
+          const e = hash[4];
+          const temp1 =
+            hash[7] +
+            (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+            ((e & hash[5]) ^ ((~e) & hash[6])) +
+            k[i] +
+            (w[i] =
+              i < 16
+                ? w[i]
+                : (w[i - 16] +
+                    (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                    w[i - 7] +
+                    (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                  0);
+          const temp2 =
+            (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+            ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+
+          hash.unshift((temp1 + temp2) | 0);
+          hash[4] = (hash[4] + temp1) | 0;
+          hash.pop();
+        }
+        for (i = 0; i < 8; i++) {
+          hash[i] = (hash[i] + oldHash[i]) | 0;
+        }
+      }
+
+      let hex = '';
+      for (i = 0; i < 8; i++) {
+        for (j = 3; j >= 0; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          hex += (b < 16 ? '0' : '') + b.toString(16);
+        }
+      }
+      return hex;
+    }
+
+    function sha256Hex(text) {
+      const str = String(text || '');
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        try {
+          const data = new TextEncoder().encode(str);
+          return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
+            return Array.from(new Uint8Array(buf))
+              .map(function (b) { return ('0' + b.toString(16)).slice(-2); })
+              .join('');
+          }).catch(function () {
+            return sha256FallbackSync(str);
+          });
+        } catch (e) {
+          return Promise.resolve(sha256FallbackSync(str));
+        }
+      }
+      return Promise.resolve(sha256FallbackSync(str));
+    }
+
+    function timingSafeEqual(a, b) {
+      const sa = String(a || '');
+      const sb = String(b || '');
+      if (sa.length !== sb.length) return false;
+      let diff = 0;
+      for (let i = 0; i < sa.length; i++) {
+        diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+      }
+      return diff === 0;
+    }
+
+    function isValidSha256Hex(val) {
+      return typeof val === 'string' && /^[a-f0-9]{64}$/i.test(val.trim());
+    }
+
+    function maskNip(nip) {
+      const clean = String(nip || '').replace(/\s+/g, '');
+      if (clean.length < 10) return clean || '-';
+      return clean.slice(0, 6) + '••••••••' + clean.slice(-4);
+    }
+
+    function evaluatePasswordStrength(pw) {
+      const s = String(pw || '');
+      let score = 0;
+      if (s.length >= 10) score += 1;
+      if (s.length >= 14) score += 1;
+      if (/[a-z]/.test(s) && /[A-Z]/.test(s)) score += 1;
+      if (/\d/.test(s)) score += 1;
+      if (/[^A-Za-z0-9]/.test(s)) score += 1;
+      if (score <= 2) return { label: 'Lemah', color: 'text-red-700 bg-red-100 border-red-300', score: score };
+      if (score <= 3) return { label: 'Sedang', color: 'text-amber-800 bg-amber-100 border-amber-300', score: score };
+      return { label: 'Kuat', color: 'text-emerald-800 bg-emerald-100 border-emerald-300', score: score };
+    }
+
+    // Anti Formula Injection untuk CSV / Excel / Google Sheets (CWE-1236)
+    function sanitizeSpreadsheetCell(val) {
+      if (typeof val === 'number') return val;
+      const s = String(val === null || val === undefined ? '' : val);
+      if (s === '' || s === '-') return s;
+      // Jangan menggandakan apostrof untuk sel yang memang sudah diberi prefix ' (seperti NIP)
+      if (s.charAt(0) === "'") return s;
+      if (/^[\t\r\n]*[=+@]/.test(s) || /^[\t\r\n]*-[^\s]/.test(s)) {
+        return "'" + s;
+      }
+      return s;
+    }
+
+    function isTrustedWebhookUrl(rawUrl) {
+      try {
+        const parsed = new URL(String(rawUrl || '').trim());
+        if (parsed.protocol !== 'https:') return false;
+        const host = parsed.hostname.toLowerCase();
+        if (SECURITY_CONFIG.ALLOWED_WEBHOOK_HOSTS.indexOf(host) === -1) return false;
+        if (host === 'script.google.com' && !/^\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/.test(parsed.pathname)) {
+          return false;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function isTrustedLogoUrl(rawUrl) {
+      try {
+        const parsed = new URL(String(rawUrl || '').trim());
+        if (parsed.protocol !== 'https:') return false;
+        const host = parsed.hostname.toLowerCase();
+        return SECURITY_CONFIG.ALLOWED_LOGO_HOSTS.some(function (allowed) {
+          return host === allowed || host.endsWith('.' + allowed);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function deepFreeze(obj) {
+      if (!obj || typeof obj !== 'object' || Object.isFrozen(obj)) return obj;
+      Object.keys(obj).forEach(function (k) {
+        deepFreeze(obj[k]);
+      });
+      return Object.freeze(obj);
+    }
+
+    // Bekukan tabel regulasi gaji PP 5/2024 & Perpres 11/2024 agar tidak bisa diubah via DevTools
+    function freezeRegulationTables() {
+      try {
+        deepFreeze(U.PP5_2024_TABLE);
+        deepFreeze(U.PERPRES11_2024_TABLE);
+        deepFreeze(U.GOLONGAN_LIST);
+        deepFreeze(U.GOLONGAN_PPPK_LIST);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 5. PREFERENSI KEAMANAN & JEJAK AUDIT LOKAL
+    // =========================================================================
+    function loadPrefs() {
+      const defaults = { deterrenceEnabled: true };
+      try {
+        const raw = localStorage.getItem(SECURITY_CONFIG.STORAGE_KEYS.PREFS);
+        if (raw) return Object.assign(defaults, JSON.parse(raw));
+      } catch (e) {}
+      return defaults;
+    }
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(SECURITY_CONFIG.STORAGE_KEYS.PREFS, JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    function loadAuditLogs() {
+      try {
+        const raw = localStorage.getItem(SECURITY_CONFIG.STORAGE_KEYS.AUDIT);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function writeAuditLog(eventCode, severity, detail) {
+      try {
+        const logs = loadAuditLogs();
+        const now = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        const ts =
+          now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' +
+          pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+        const actor = sessionProof
+          ? (sessionProof.role === 'admin' ? 'ADMIN' : 'USER:' + maskNip(sessionProof.userNip))
+          : 'ANON';
+
+        logs.unshift({
+          ts: ts,
+          event: String(eventCode || 'EVENT'),
+          severity: String(severity || 'INFO'),
+          actor: actor,
+          detail: String(detail || '')
+        });
+        if (logs.length > SECURITY_CONFIG.MAX_AUDIT_LOGS) {
+          logs.length = SECURITY_CONFIG.MAX_AUDIT_LOGS;
+        }
+        localStorage.setItem(SECURITY_CONFIG.STORAGE_KEYS.AUDIT, JSON.stringify(logs));
+      } catch (e) {}
+    }
+
+    function clearAuditLogs() {
+      try {
+        localStorage.removeItem(SECURITY_CONFIG.STORAGE_KEYS.AUDIT);
+      } catch (e) {}
+    }
+
+    function exportAuditLogsCsv() {
+      const logs = loadAuditLogs();
+      const headers = ['Timestamp', 'Event', 'Severity', 'Aktor', 'Detail'];
+      const escCsv = function (val) {
+        return '"' + String(sanitizeSpreadsheetCell(val)).replace(/"/g, '""') + '"';
+      };
+      const lines = [headers.map(escCsv).join(',')].concat(
+        logs.map(function (l) {
+          return [l.ts, l.event, l.severity, l.actor, l.detail].map(escCsv).join(',');
+        })
+      );
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Audit_Keamanan_BADAK_KGB_' + new Date().toISOString().slice(0, 10) + '.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      writeAuditLog('AUDIT_EXPORT', 'INFO', 'Ekspor log audit keamanan ke CSV.');
+      KGB.showToast('Log audit keamanan berhasil diekspor ke CSV.');
+    }
+
+    // =========================================================================
+    // 6. PROTEKSI BRUTE-FORCE & LOCKOUT PROGRESIF
+    // =========================================================================
+    function loadLockoutState() {
+      try {
+        const raw = localStorage.getItem(SECURITY_CONFIG.STORAGE_KEYS.LOCKOUT);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              fails: Number(parsed.fails) || 0,
+              lockUntil: Number(parsed.lockUntil) || 0,
+              lockCount: Number(parsed.lockCount) || 0
+            };
+          }
+        }
+      } catch (e) {}
+      return { fails: 0, lockUntil: 0, lockCount: 0 };
+    }
+
+    function saveLockoutState(obj) {
+      try {
+        localStorage.setItem(SECURITY_CONFIG.STORAGE_KEYS.LOCKOUT, JSON.stringify(obj));
+      } catch (e) {}
+    }
+
+    function getRemainingLockMs() {
+      const st = loadLockoutState();
+      const rem = st.lockUntil - Date.now();
+      return rem > 0 ? rem : 0;
+    }
+
+    function recordFailedLoginAttempt(reason) {
+      const st = loadLockoutState();
+      st.fails += 1;
+      if (st.fails >= SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS) {
+        st.lockCount += 1;
+        const dur = st.lockCount >= 2 ? SECURITY_CONFIG.LOCKOUT_ESCALATED_MS : SECURITY_CONFIG.LOCKOUT_MS;
+        st.lockUntil = Date.now() + dur;
+        st.fails = 0;
+        saveLockoutState(st);
+        writeAuditLog('LOGIN_LOCKOUT', 'CRITICAL', 'Brute-force lockout aktif (' + Math.round(dur / 60000) + ' menit): ' + reason);
+        return { locked: true, remainingMs: dur, attemptsLeft: 0 };
+      }
+      saveLockoutState(st);
+      writeAuditLog('LOGIN_FAILED', 'WARN', 'Percobaan login gagal (' + st.fails + '/' + SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS + '): ' + reason);
+      return {
+        locked: false,
+        remainingMs: 0,
+        attemptsLeft: Math.max(0, SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS - st.fails)
+      };
+    }
+
+    function resetLoginAttempts() {
+      saveLockoutState({ fails: 0, lockUntil: 0, lockCount: 0 });
+    }
+
+    // =========================================================================
+    // 7. ISOLASI MEMORI PEGAWAI & PEMBERSIHAN CACHE PC BERSAMA
+    // =========================================================================
+    function isolateUserMemory(userNip) {
+      const norm = String(userNip || '').replace(/\s+/g, '');
+      if (!norm) return;
+      const st = KGB.state;
+      st.pegawaiList = (st.pegawaiList || []).filter(function (p) {
+        return String(p && p.nip || '').replace(/\s+/g, '') === norm;
+      });
+      st.historyList = (st.historyList || []).filter(function (h) {
+        return String(h && h.nip || '').replace(/\s+/g, '') === norm;
+      });
+      const ownKarpeg = st.karpegLocalMap && st.karpegLocalMap[norm];
+      st.karpegLocalMap = ownKarpeg ? (function () { const m = {}; m[norm] = ownKarpeg; return m; })() : {};
+    }
+
+    function purgeLocalCache(includeIndexedDb) {
+      try {
+        localStorage.removeItem('brmp_kgb_history_list');
+        localStorage.removeItem('brmp_kgb_karpeg_map');
+      } catch (e) {}
+      try {
+        sessionStorage.removeItem('brmp_kgb_history_list');
+        sessionStorage.removeItem('brmp_kgb_karpeg_map');
+      } catch (e) {}
+      if (includeIndexedDb && window.indexedDB) {
+        try {
+          window.indexedDB.deleteDatabase('BADAK_KGB_DB');
+        } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 8. PROTEKSI WEBHOOK, LOGO & SANITASI PAYLOAD FETCH
+    // =========================================================================
+    function enforceTrustedWebhookAndLogo() {
+      const st = KGB.state;
+      if (st.webhookUrl && !isTrustedWebhookUrl(st.webhookUrl)) {
+        writeAuditLog('UNTRUSTED_WEBHOOK_BLOCKED', 'CRITICAL', 'URL Webhook tidak dipercaya direset ke default aman.');
+        st.webhookUrl = SECURITY_CONFIG.DEFAULT_SAFE_WEBHOOK;
+        try {
+          localStorage.setItem('brmp_kgb_webhook_url', SECURITY_CONFIG.DEFAULT_SAFE_WEBHOOK);
+        } catch (e) {}
+      }
+      if (st.instansiConfig && st.instansiConfig.logoUrl && !isTrustedLogoUrl(st.instansiConfig.logoUrl)) {
+        writeAuditLog('UNTRUSTED_LOGO_BLOCKED', 'WARN', 'URL Logo di luar allowlist dikembalikan ke default.');
+        st.instansiConfig.logoUrl = 'https://pertanian.go.id/assets/img/logo.png';
+      }
+    }
+
+    function wrapGlobalFetch() {
+      if (typeof window.fetch !== 'function' || window.fetch.__badakSecWrapped) return;
+      const origFetch = window.fetch.bind(window);
+      const safeFetch = function (input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          const opts = init ? Object.assign({}, init) : {};
+          const method = String(opts.method || 'GET').toUpperCase();
+
+          // Validasi tujuan POST ke Google Apps Script & netralisir Formula Injection
+          if (method === 'POST' && urlStr) {
+            if (!isTrustedWebhookUrl(urlStr)) {
+              writeAuditLog('EXFIL_BLOCKED', 'CRITICAL', 'Permintaan POST ke host tidak dikenal diblokir.');
+              return Promise.reject(new Error('Host webhook tidak diizinkan oleh kebijakan keamanan.'));
+            }
+            if (!sessionProof || sessionProof.role !== 'admin') {
+              writeAuditLog('UNAUTHORIZED_POST_BLOCKED', 'CRITICAL', 'Percobaan POST non-admin diblokir.');
+              return Promise.reject(new Error('Hanya Administrator yang berhak mengirim data ke Google Sheets.'));
+            }
+            if (typeof opts.body === 'string') {
+              try {
+                const payload = JSON.parse(opts.body);
+                if (payload && typeof payload === 'object') {
+                  Object.keys(payload).forEach(function (k) {
+                    if (typeof payload[k] === 'string' && k !== 'nip') {
+                      payload[k] = sanitizeSpreadsheetCell(payload[k]);
+                    }
+                  });
+                  opts.body = JSON.stringify(payload);
+                }
+              } catch (parseErr) {}
+            }
+          }
+          return origFetch(input, opts);
+        } catch (e) {
+          return origFetch(input, init);
+        }
+      };
+      safeFetch.__badakSecWrapped = true;
+      window.fetch = safeFetch;
+    }
+
+    // =========================================================================
+    // 9. PROTEKSI SESI (CSPRNG PROOF, ANTI-TAMPER, IDLE & ABSOLUTE TIMEOUT)
+    // =========================================================================
+    function issueSessionProof(role, userNip) {
+      const now = Date.now();
+      sessionProof = {
+        token: generateCryptoToken(24),
+        role: role,
+        userNip: userNip ? String(userNip).trim() : null,
+        issuedAt: now,
+        lastActivity: now
+      };
+      wasAuthenticated = true;
+      idleBannerShown = false;
+      hideIdleBanner();
+      updatePrintBodyGuard();
+    }
+
+    function finalizeAuthorizedLogin(auth, isSha256Mode) {
+      if (!auth || !auth.isAuthenticated) return;
+      isProcessingLoginSubmit = false;
+      loginIntentUntil = 0;
+      resetLoginAttempts();
+      issueSessionProof(auth.role, auth.userNip);
+
+      if (auth.role === 'user') {
+        isolateUserMemory(auth.userNip);
+        writeAuditLog('LOGIN_USER', 'INFO', 'Login Pegawai ' + maskNip(auth.userNip) + ' (Memori terisolasi).');
+      } else if (isSha256Mode) {
+        writeAuditLog('LOGIN_ADMIN_SHA256', 'INFO', 'Login Administrator terverifikasi SHA-256.');
+      } else {
+        writeAuditLog('LOGIN_ADMIN_LEGACY', 'WARN', 'Login Admin (Disarankan segera aktifkan hash SHA-256).');
+      }
+    }
+
+    function revokeSessionAndLogout(reason, severity, toastMsg) {
+      const wasUser = (sessionProof && sessionProof.role === 'user') ||
+        (KGB.state.authSession && KGB.state.authSession.role === 'user');
+
+      writeAuditLog(reason || 'SESSION_ENDED', severity || 'INFO', toastMsg || 'Sesi diakhiri.');
+      sessionProof = null;
+      wasAuthenticated = false;
+      isProcessingLoginSubmit = false;
+      loginIntentUntil = 0;
+      secModalOpen = false;
+      idleBannerShown = false;
+      hideIdleBanner();
+      renderSecurityModal();
+
+      const st = KGB.state;
+      st.authSession = { isAuthenticated: false, role: null, userNip: null, userName: null };
+      st.loginPassword = '';
+      st.loginError = toastMsg || '';
+      st.selectedNip = '';
+      st.searchQueryPegawai = '';
+      st.isPegawaiDropdownOpen = false;
+      st.previewFromHistory = false;
+      st.userLoadedFromHistory = false;
+      st.userHistoryRecord = null;
+      st.skForm = KGB.createEmptySkForm();
+      st.activeWorkspace = 'generator';
+      st.activeSheet = 'Data_Pegawai';
+
+      if (wasUser) {
+        purgeLocalCache(true);
+        // Segarkan database pegawai di latar belakang agar pengguna berikutnya di PC bersama bisa login
+        if (typeof KGB.pullFromGoogleSheets === 'function' && isTrustedWebhookUrl(st.webhookUrl)) {
+          setTimeout(function () { KGB.pullFromGoogleSheets(st.webhookUrl, true); }, 250);
+        }
+      } else {
+        try { sessionStorage.removeItem('brmp_kgb_history_list'); } catch (e) {}
+      }
+
+      updatePrintBodyGuard();
+      if (window.BADAK_UI) window.BADAK_UI.render();
+      if (toastMsg) {
+        KGB.showToast(toastMsg, severity === 'CRITICAL' ? 'error' : 'success');
+      }
+    }
+
+    function ensureIdleBannerRoot() {
+      let root = document.getElementById('badak-sec-banner-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'badak-sec-banner-root';
+        document.body.appendChild(root);
+      }
+      return root;
+    }
+
+    function showIdleBanner(remainingSec) {
+      const root = ensureIdleBannerRoot();
+      idleBannerShown = true;
+      root.innerHTML =
+        '<div class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-lg w-[92vw] print:hidden">' +
+        '  <div class="bg-amber-950 text-amber-50 border border-amber-500/60 shadow-2xl rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">' +
+        '    <div class="text-xs leading-snug">' +
+        '      <div class="font-bold text-amber-300">Peringatan Keamanan PC Bersama</div>' +
+        '      <div>Sesi akan otomatis keluar dalam <strong id="badak-sec-idle-countdown">' + remainingSec + '</strong> detik karena tidak ada aktivitas.</div>' +
+        '    </div>' +
+        '    <div class="flex items-center gap-2">' +
+        '      <button type="button" id="badak-sec-stay-btn" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer">Lanjutkan Sesi</button>' +
+        '      <button type="button" id="badak-sec-logout-now-btn" class="px-2.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 text-white font-semibold text-xs cursor-pointer">Keluar</button>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      const stayBtn = document.getElementById('badak-sec-stay-btn');
+      if (stayBtn) {
+        stayBtn.onclick = function () {
+          if (sessionProof) sessionProof.lastActivity = Date.now();
+          hideIdleBanner();
+        };
+      }
+      const outBtn = document.getElementById('badak-sec-logout-now-btn');
+      if (outBtn) {
+        outBtn.onclick = function () {
+          revokeSessionAndLogout('LOGOUT_MANUAL_IDLE', 'INFO', 'Sesi diakhiri oleh pengguna.');
+        };
+      }
+    }
+
+    function hideIdleBanner() {
+      const root = document.getElementById('badak-sec-banner-root');
+      if (root) root.innerHTML = '';
+      idleBannerShown = false;
+    }
+
+    function recordUserActivity() {
+      if (!sessionProof) return;
+      const now = Date.now();
+      if (now - lastActivityPingAt < 1000) return;
+      lastActivityPingAt = now;
+      sessionProof.lastActivity = now;
+      if (idleBannerShown) hideIdleBanner();
+    }
+
+    ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(function (evName) {
+      document.addEventListener(evName, recordUserActivity, { passive: true, capture: true });
+    });
+
+    function verifySessionIntegrity() {
+      const auth = KGB.state.authSession;
+
+      // Kasus 1: Tidak ada sesi aktif
+      if (!auth || !auth.isAuthenticated) {
+        wasAuthenticated = false;
+        if (sessionProof !== null) {
+          sessionProof = null;
+          hideIdleBanner();
+          updatePrintBodyGuard();
+        }
+        return true;
+      }
+
+      // Tangkap transisi login sah yang datang dari interaksi form/tombol login
+      if (!wasAuthenticated && !sessionProof && (isProcessingLoginSubmit || Date.now() <= loginIntentUntil)) {
+        finalizeAuthorizedLogin(auth, false);
+        return true;
+      }
+
+      if (isProcessingLoginSubmit) return true;
+
+      // Kasus 2: authSession aktif tanpa proof sah atau role/NIP dimanipulasi via DevTools
+      if (
+        !sessionProof ||
+        !sessionProof.token ||
+        auth.role !== sessionProof.role ||
+        String(auth.userNip || '').trim() !== String(sessionProof.userNip || '').trim()
+      ) {
+        revokeSessionAndLogout(
+          'TAMPER_DETECTED',
+          'CRITICAL',
+          'Anomali integritas sesi terdeteksi! Sesi otomatis dicabut demi keamanan.'
+        );
+        return false;
+      }
+
+      // Kasus 3: Pemeriksaan batas sesi absolut (4 jam) dan idle timeout (15 menit)
+      const now = Date.now();
+      if (now - sessionProof.issuedAt >= SECURITY_CONFIG.ABSOLUTE_SESSION_MS) {
+        revokeSessionAndLogout(
+          'SESSION_ABSOLUTE_EXPIRED',
+          'INFO',
+          'Batas waktu sesi maksimal (4 jam) tercapai. Silakan login kembali.'
+        );
+        return false;
+      }
+
+      const idleMs = now - sessionProof.lastActivity;
+      if (idleMs >= SECURITY_CONFIG.IDLE_TIMEOUT_MS) {
+        revokeSessionAndLogout(
+          'SESSION_IDLE_TIMEOUT',
+          'INFO',
+          'Sesi berakhir otomatis setelah 15 menit tidak aktif demi keamanan PC bersama.'
+        );
+        return false;
+      }
+
+      const remainingBeforeIdle = SECURITY_CONFIG.IDLE_TIMEOUT_MS - idleMs;
+      if (remainingBeforeIdle <= SECURITY_CONFIG.IDLE_WARN_MS) {
+        const remSec = Math.max(1, Math.ceil(remainingBeforeIdle / 1000));
+        if (!idleBannerShown) {
+          showIdleBanner(remSec);
+        } else {
+          const cd = document.getElementById('badak-sec-idle-countdown');
+          if (cd) cd.textContent = String(remSec);
+        }
+      } else if (idleBannerShown) {
+        hideIdleBanner();
+      }
+
+      return true;
+    }
+
+    // =========================================================================
+    // 10. PROTEKSI CETAK, WATERMARK PEGAWAI & READ-ONLY FIELDSET GUARD
+    // =========================================================================
+    function ensurePrintBlockedOverlay() {
+      if (document.getElementById('badak-sec-print-blocked-msg')) return;
+      const div = document.createElement('div');
+      div.id = 'badak-sec-print-blocked-msg';
+      div.innerHTML =
+        '<div>' +
+        '  <h2 style="font-size:16pt;font-weight:bold;margin-bottom:8px;">Pencetakan Dokumen Dibatasi</h2>' +
+        '  <p>Naskah dinas SK KGB hanya dapat dicetak melalui akun <strong>Administrator SDMA BRMP Banten</strong>.</p>' +
+        '  <p style="font-size:10pt;color:#475569;margin-top:8px;">Mode Pegawai (User) hanya diperuntukkan untuk pratinjau layar.</p>' +
+        '</div>';
+      document.body.appendChild(div);
+    }
+
+    function updatePrintBodyGuard() {
+      ensurePrintBlockedOverlay();
+      const isAuthorizedAdmin = Boolean(sessionProof && sessionProof.role === 'admin');
+      if (isAuthorizedAdmin) {
+        document.body.classList.remove('badak-sec-no-print');
+      } else {
+        document.body.classList.add('badak-sec-no-print');
+      }
+    }
+
+    function wrapPrintHandler() {
+      if (!DOC || typeof DOC.handlePrintSK !== 'function' || DOC.handlePrintSK.__badakSecWrapped) return;
+      const origPrint = DOC.handlePrintSK;
+      const guardedPrint = function () {
+        if (!sessionProof || sessionProof.role !== 'admin') {
+          writeAuditLog('PRINT_BLOCKED', 'WARN', 'Percobaan cetak SK pada mode non-admin diblokir.');
+          KGB.showToast('Pencetakan SK KGB hanya diizinkan untuk akun Administrator.', 'error');
+          return;
+        }
+        writeAuditLog('PRINT_SK', 'INFO', 'Cetak SK KGB a.n. ' + (KGB.state.skForm.nama || '-') + ' (' + maskNip(KGB.state.skForm.nip) + ').');
+        return origPrint.apply(DOC, arguments);
+      };
+      guardedPrint.__badakSecWrapped = true;
+      DOC.handlePrintSK = guardedPrint;
+    }
+
+    function applyUserWatermark() {
+      const el = document.getElementById('sk-printable-area');
+      if (!el) return;
+      const existing = el.querySelector('.badak-sec-wm-layer');
+
+      if (!sessionProof || sessionProof.role !== 'user') {
+        el.classList.remove('badak-sec-watermarked');
+        if (existing) existing.remove();
+        return;
+      }
+
+      el.classList.add('badak-sec-watermarked');
+      if (existing) return;
+
+      const labelText =
+        'PRATINJAU PEGAWAI \u2022 NIP ' + maskNip(sessionProof.userNip) + ' \u2022 BUKAN DOKUMEN CETAK RESMI';
+      const wmLayer = document.createElement('div');
+      wmLayer.className = 'badak-sec-wm-layer';
+      wmLayer.setAttribute('aria-hidden', 'true');
+
+      let rowsHtml = '';
+      for (let i = 0; i < 9; i++) {
+        rowsHtml += '<div class="badak-sec-wm-row">' + U.escHtml(labelText) + ' &nbsp;&nbsp;&nbsp; ' + U.escHtml(labelText) + '</div>';
+      }
+      wmLayer.innerHTML = rowsHtml;
+      el.appendChild(wmLayer);
+    }
+
+    function attachUserFieldsetGuard() {
+      if (fieldsetObserver) {
+        try { fieldsetObserver.disconnect(); } catch (e) {}
+        fieldsetObserver = null;
+      }
+      if (!sessionProof || sessionProof.role !== 'user') return;
+
+      const enforceDisabled = function () {
+        if (!sessionProof || sessionProof.role !== 'user') return;
+        document.querySelectorAll('#badak-app fieldset').forEach(function (fs) {
+          if (!fs.disabled) {
+            fs.disabled = true;
+            writeAuditLog('FIELDSET_TAMPER_REVERTED', 'CRITICAL', 'Percobaan mengaktifkan form read-only Pegawai digagalkan.');
+          }
+        });
+      };
+
+      enforceDisabled();
+      const appRoot = document.getElementById('badak-app');
+      if (appRoot && typeof MutationObserver !== 'undefined') {
+        fieldsetObserver = new MutationObserver(function () {
+          enforceDisabled();
+        });
+        fieldsetObserver.observe(appRoot, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['disabled']
+        });
+      }
+    }
+
+    // =========================================================================
+    // 11. DETERRENCE NON-ADMIN & PENINGKATAN KEAMANAN LAYAR LOGIN
+    // =========================================================================
+    document.addEventListener('keydown', function (e) {
+      const isAdmin = Boolean(sessionProof && sessionProof.role === 'admin');
+      const key = String(e.key || '').toLowerCase();
+
+      // Selalu blokir Ctrl+P / Cmd+P untuk non-admin
+      if (!isAdmin && (e.ctrlKey || e.metaKey) && key === 'p') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        writeAuditLog('SHORTCUT_PRINT_BLOCKED', 'WARN', 'Shortcut cetak (Ctrl+P) diblokir pada mode non-admin.');
+        KGB.showToast('Pencetakan dokumen dibatasi khusus untuk Administrator.', 'error');
+        return;
+      }
+
+      // Deterrence tambahan untuk mode non-admin (bisa diatur dari Pusat Keamanan Admin)
+      if (!isAdmin && prefs.deterrenceEnabled) {
+        const isDevShortcut =
+          e.key === 'F12' ||
+          ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'i' || key === 'j' || key === 'c')) ||
+          ((e.ctrlKey || e.metaKey) && (key === 'u' || key === 's'));
+        if (isDevShortcut) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      }
+    }, true);
+
+    document.addEventListener('contextmenu', function (e) {
+      const isAdmin = Boolean(sessionProof && sessionProof.role === 'admin');
+      if (!isAdmin && prefs.deterrenceEnabled && e.target && typeof e.target.closest === 'function') {
+        if (e.target.closest('#sk-printable-area')) {
+          e.preventDefault();
+        }
+      }
+    }, true);
+
+    function enhanceLoginScreenSecurity() {
+      const inp = document.getElementById('badak-login-input');
+      if (inp) {
+        inp.setAttribute('autocomplete', 'off');
+        inp.setAttribute('spellcheck', 'false');
+      }
+      const remMs = getRemainingLockMs();
+      const form = document.getElementById('badak-login-form');
+      if (!form) return;
+
+      let notice = document.getElementById('badak-sec-lockout-banner');
+      if (remMs > 0) {
+        const secs = Math.ceil(remMs / 1000);
+        const mins = Math.floor(secs / 60);
+        const remSec = secs % 60;
+        const msg =
+          'Akses login dikunci sementara demi keamanan. Coba lagi dalam ' +
+          (mins > 0 ? mins + ' menit ' : '') + remSec + ' detik.';
+        if (!notice) {
+          notice = document.createElement('div');
+          notice.id = 'badak-sec-lockout-banner';
+          notice.className = 'p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold';
+          form.insertBefore(notice, form.firstChild);
+        }
+        notice.textContent = msg;
+      } else if (notice) {
+        notice.remove();
+      }
+    }
+
+    // =========================================================================
+    // 12. INTERCEPTOR FASE CAPTURE (LOGIN, LOGOUT, SIMPAN SK, EXPORT AMAN)
+    // =========================================================================
+    function markLoginUiIntent() {
+      if (!wasAuthenticated) {
+        loginIntentUntil = Date.now() + 5000;
+      }
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (wasAuthenticated) return;
+      if (e.key === 'Enter' && e.target && typeof e.target.closest === 'function' && e.target.closest('#badak-app')) {
+        markLoginUiIntent();
+      }
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      const target = e.target;
+      if (!target || typeof target.closest !== 'function') return;
+
+      // 1. Niat klik tombol Masuk di layar login
+      if (!wasAuthenticated) {
+        const loginBtn = target.closest('#badak-app button[type="submit"], #badak-login-form button');
+        if (loginBtn && loginBtn.id !== 'badak-toggle-pass' && loginBtn.id !== 'badak-login-sync') {
+          markLoginUiIntent();
+        }
+      }
+
+      // 2. Interceptor Tombol Logout (#btn-logout) — bersihkan sesi & cache PC bersama
+      const logoutBtn = target.closest('#btn-logout');
+      if (logoutBtn) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        revokeSessionAndLogout('LOGOUT_MANUAL', 'INFO', 'Anda berhasil keluar dari aplikasi.');
+        return;
+      }
+
+      // 3. Interceptor Simpan SK ke History (#btn-save-history) — validasi pra-simpan & anti double-submit
+      const saveBtn = target.closest('#btn-save-history');
+      if (saveBtn) {
+        if (!sessionProof || sessionProof.role !== 'admin') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          writeAuditLog('UNAUTHORIZED_SAVE', 'CRITICAL', 'Percobaan simpan SK tanpa hak Admin diblokir.');
+          KGB.showToast('Hanya Administrator yang dapat menyimpan SK KGB.', 'error');
+          return;
+        }
+        const now = Date.now();
+        if (now - lastSaveAttemptAt < SECURITY_CONFIG.SAVE_COOLDOWN_MS) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('Mohon tunggu sebentar, penyimpanan sedang diproses.', 'error');
+          return;
+        }
+        const f = KGB.state.skForm;
+        if (!f.nomorSk || String(f.nomorSk).indexOf('****') !== -1) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('Harap ganti tanda placeholder "****" pada Nomor SK KGB sebelum menyimpan.', 'error');
+          return;
+        }
+        const cleanNip = String(f.nip || '').replace(/\s+/g, '');
+        if (!/^\d{18}$/.test(cleanNip)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('NIP / NIPPPK harus terdiri dari tepat 18 digit angka.', 'error');
+          return;
+        }
+        if (Number(f.gajiBaru) <= 0 || Number(f.gajiBaru) < Number(f.gajiLama)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('Gaji Pokok Baru tidak valid atau lebih kecil dari Gaji Pokok Lama.', 'error');
+          return;
+        }
+        lastSaveAttemptAt = now;
+        writeAuditLog('SAVE_SK_KGB', 'INFO', 'Simpan SK ' + f.nomorSk + ' (' + maskNip(cleanNip) + ').');
+        return;
+      }
+
+      // 4. Interceptor Export CSV / Excel ([data-export-sheet]) — Anti Formula Injection
+      const exportBtn = target.closest('[data-export-sheet]');
+      if (exportBtn) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!sessionProof || sessionProof.role !== 'admin') {
+          writeAuditLog('UNAUTHORIZED_EXPORT', 'CRITICAL', 'Percobaan ekspor data non-admin diblokir.');
+          KGB.showToast('Ekspor data hanya diizinkan untuk Administrator.', 'error');
+          return;
+        }
+        const fmt = exportBtn.getAttribute('data-export-sheet') || 'csv';
+        safeExportActiveSheet(KGB.state.activeSheet, fmt);
+        return;
+      }
+    }, true);
+
+    // Interceptor Form Login (Brute-Force, Sanitasi, Mode Hash SHA-256)
+    document.addEventListener('submit', function (e) {
+      const form = e.target;
+      if (!form) return;
+      const isLoginForm =
+        form.id === 'badak-login-form' ||
+        (!wasAuthenticated && typeof form.closest === 'function' && Boolean(form.closest('#badak-app')));
+      if (!isLoginForm) return;
+
+      const st = KGB.state;
+      const remMs = getRemainingLockMs();
+      if (remMs > 0) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const secs = Math.ceil(remMs / 1000);
+        const mins = Math.floor(secs / 60);
+        const remSec = secs % 60;
+        st.loginError =
+          'Akses login dikunci sementara demi keamanan. Coba lagi dalam ' +
+          (mins > 0 ? mins + ' menit ' : '') + remSec + ' detik.';
+        if (window.BADAK_UI) window.BADAK_UI.render();
+        return;
+      }
+
+      // Ambil kredensial dari state atau langsung dari input DOM (mendukung autofill browser)
+      const domInp = form.querySelector('#badak-login-input, input[type="password"], input[type="text"]');
+      const rawInput = String(st.loginPassword || (domInp ? domInp.value : '') || '').trim();
+      if (!rawInput) return;
+
+      if (!st.loginPassword && domInp && domInp.value) {
+        st.loginPassword = domInp.value;
+      }
+
+      // Validasi panjang & blokir karakter kontrol
+      if (rawInput.length > 64 || /[\x00-\x1F\x7F]/.test(rawInput)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        st.loginError = 'Format kredensial tidak valid.';
+        recordFailedLoginAttempt('Karakter ilegal atau terlalu panjang');
+        if (window.BADAK_UI) window.BADAK_UI.render();
+        return;
+      }
+
+      markLoginUiIntent();
+
+      // Mode SHA-256 Aktif (menggantikan pengecekan password plaintext)
+      if (isValidSha256Hex(SECURITY_CONFIG.ADMIN_PASSWORD_SHA256)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        isProcessingLoginSubmit = true;
+        sha256Hex(SECURITY_CONFIG.APP_SALT + ':' + rawInput).then(function (computedHash) {
+          const isAdminMatch = timingSafeEqual(
+            computedHash.toLowerCase(),
+            SECURITY_CONFIG.ADMIN_PASSWORD_SHA256.toLowerCase()
+          );
+
+          if (isAdminMatch) {
+            st.authSession = { isAuthenticated: true, role: 'admin', userNip: null, userName: 'Administrator' };
+            st.loginPassword = '';
+            st.loginError = '';
+            st.selectedNip = '';
+            st.searchQueryPegawai = '';
+            st.isPegawaiDropdownOpen = false;
+            st.userLoadedFromHistory = false;
+            st.userHistoryRecord = null;
+            st.previewFromHistory = false;
+            st.skForm = KGB.createEmptySkForm();
+            finalizeAuthorizedLogin(st.authSession, true);
+            if (window.BADAK_UI) window.BADAK_UI.render();
+            KGB.showToast('Login berhasil sebagai Administrator (Mode SHA-256 Terproteksi).');
+            return;
+          }
+
+          const normNip = rawInput.replace(/\s+/g, '');
+          const matched = (st.pegawaiList || []).find(function (emp) {
+            return String(emp.nip || '').replace(/\s+/g, '') === normNip;
+          });
+          if (matched) {
+            st.authSession = { isAuthenticated: true, role: 'user', userNip: matched.nip, userName: matched.nama };
+            st.loginPassword = '';
+            st.loginError = '';
+            KGB.applyUserModeData(matched);
+            finalizeAuthorizedLogin(st.authSession, true);
+            if (window.BADAK_UI) window.BADAK_UI.render();
+            KGB.showToast('Selamat datang, ' + matched.nama + '! (Mode Pratinjau Aman)');
+            return;
+          }
+
+          const jitter = 350 + Math.floor(Math.random() * 250);
+          setTimeout(function () {
+            isProcessingLoginSubmit = false;
+            loginIntentUntil = 0;
+            const res = recordFailedLoginAttempt('Kredensial tidak valid');
+            st.loginError = res.locked
+              ? 'Terlalu banyak percobaan gagal. Akses login dikunci selama ' + Math.round(res.remainingMs / 60000) + ' menit.'
+              : 'Kredensial tidak valid. Periksa kembali password atau NIP Anda (' + res.attemptsLeft + ' percobaan tersisa).';
+            if (window.BADAK_UI) window.BADAK_UI.render();
+          }, jitter);
+        });
+        return;
+      }
+
+      // Mode Kompatibilitas Awal (ADMIN_PASSWORD_SHA256 belum diisi)
+      isProcessingLoginSubmit = true;
+      setTimeout(function () {
+        if (st.authSession && st.authSession.isAuthenticated) {
+          if (!sessionProof) {
+            finalizeAuthorizedLogin(st.authSession, false);
+            applyUserWatermark();
+            attachUserFieldsetGuard();
+            injectAdminSecurityButton();
+          }
+          isProcessingLoginSubmit = false;
+          return;
+        }
+        isProcessingLoginSubmit = false;
+        loginIntentUntil = 0;
+        const res = recordFailedLoginAttempt('Kredensial tidak cocok');
+        st.loginError = res.locked
+          ? 'Terlalu banyak percobaan gagal. Akses login dikunci selama ' + Math.round(res.remainingMs / 60000) + ' menit.'
+          : 'Kredensial tidak valid. Periksa kembali password atau NIP Anda (' + res.attemptsLeft + ' percobaan tersisa).';
+        if (window.BADAK_UI) window.BADAK_UI.render();
+      }, 120);
+    }, true);
+
+    // =========================================================================
+    // 13. EKSPOR CSV / EXCEL AMAN (ANTI FORMULA INJECTION CWE-1236)
+    // =========================================================================
+    function safeExportActiveSheet(sheetName, format) {
+      const st = KGB.state;
+      let headers = [];
+      let rows = [];
+
+      if (sheetName === 'Data_Pegawai') {
+        headers = [
+          'NIP', 'Nama Lengkap', 'Jenis Pegawai', 'Tempat/Tgl Lahir', 'Pangkat', 'Golongan',
+          'Jabatan', 'Unit Kerja', 'MKG Tahun', 'MKG Bulan', 'Gaji Pokok Lama',
+          'No SK Terakhir', 'Tgl SK Terakhir', 'TMT KGB Terakhir', 'Pejabat SK Lama', 'Karpeg'
+        ];
+        rows = (st.pegawaiList || []).map(function (p) {
+          return [
+            "'" + String(p.nip || '').replace(/^'/, ''),
+            sanitizeSpreadsheetCell(p.nama),
+            sanitizeSpreadsheetCell(p.jenisPegawai || 'PNS'),
+            sanitizeSpreadsheetCell(p.ttl),
+            sanitizeSpreadsheetCell(p.pangkat),
+            sanitizeSpreadsheetCell(p.golongan),
+            sanitizeSpreadsheetCell(p.jabatan),
+            sanitizeSpreadsheetCell(p.unitKerja),
+            Number(p.mkgTahun) || 0,
+            Number(p.mkgBulan) || 0,
+            Number(p.gajiLama) || 0,
+            sanitizeSpreadsheetCell(p.noSkLama),
+            sanitizeSpreadsheetCell(p.tglSkLama),
+            sanitizeSpreadsheetCell(p.tmtKgbLama),
+            sanitizeSpreadsheetCell(p.pejabatSkLama),
+            sanitizeSpreadsheetCell(p.karpeg || '-')
+          ];
+        });
+      } else if (sheetName === 'History') {
+        headers = [
+          'Timestamp', 'Nomor SK KGB', 'Tanggal SK', 'NIP', 'Nama Pegawai', 'Jenis Pegawai',
+          'Pangkat', 'Golongan', 'Jabatan', 'Unit Kerja', 'Gaji Pokok Lama',
+          'Gaji Pokok Baru', 'Terbilang Gaji Baru', 'MKG Baru (Tahun)', 'MKG Baru (Bulan)',
+          'TMT KGB Baru', 'TMT KGB Berikutnya', 'Pejabat Penandatangan',
+          'Pejabat SK Lama', 'No SK Lama', 'Tgl SK Lama', 'TMT Gaji Lama',
+          'MKG Lama (Tahun)', 'MKG Lama (Bulan)', 'Karpeg'
+        ];
+        rows = (st.historyList || []).map(function (h) {
+          return [
+            sanitizeSpreadsheetCell(h.timestamp),
+            sanitizeSpreadsheetCell(h.nomorSk),
+            sanitizeSpreadsheetCell(h.tanggalSk),
+            "'" + String(h.nip || '').replace(/^'/, ''),
+            sanitizeSpreadsheetCell(h.nama),
+            sanitizeSpreadsheetCell(h.jenisPegawai || 'PNS'),
+            sanitizeSpreadsheetCell(h.pangkat),
+            sanitizeSpreadsheetCell(h.golongan),
+            sanitizeSpreadsheetCell(h.jabatan),
+            sanitizeSpreadsheetCell(h.unitKerja),
+            Number(h.gajiLama) || 0,
+            Number(h.gajiBaru) || 0,
+            sanitizeSpreadsheetCell(h.terbilangBaru),
+            Number(h.mkgBaruTahun) || 0,
+            Number(h.mkgBaruBulan) || 0,
+            sanitizeSpreadsheetCell(h.tmtKgbBaru),
+            sanitizeSpreadsheetCell(h.tmtKgbBerikutnya),
+            sanitizeSpreadsheetCell(h.pejabatNama),
+            sanitizeSpreadsheetCell(h.pejabatSkLama || ''),
+            sanitizeSpreadsheetCell(h.noSkLama || ''),
+            sanitizeSpreadsheetCell(h.tglSkLama || ''),
+            sanitizeSpreadsheetCell(h.tmtKgbLama || ''),
+            h.mkgLamaTahun !== undefined ? Number(h.mkgLamaTahun) || 0 : 0,
+            h.mkgLamaBulan !== undefined ? Number(h.mkgLamaBulan) || 0 : 0,
+            sanitizeSpreadsheetCell(h.karpeg || '')
+          ];
+        });
+      } else {
+        return;
+      }
+
+      const dateTag = new Date().toISOString().slice(0, 10);
+      if (format === 'xls') {
+        const tableHtml =
+          '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">' +
+          '<head><meta charset="UTF-8"></head><body><table border="1"><thead><tr>' +
+          headers.map(function (h) {
+            return '<th style="background:#1e3a8a;color:#ffffff;font-weight:bold;padding:6px;">' + U.escHtml(h) + '</th>';
+          }).join('') +
+          '</tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr>' + r.map(function (c) { return '<td style="padding:4px;">' + U.escHtml(c) + '</td>'; }).join('') + '</tr>';
+          }).join('') +
+          '</tbody></table></body></html>';
+        const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = sheetName + '_KGB_BRMP_Banten_' + dateTag + '.xls';
+        a.click();
+        URL.revokeObjectURL(url);
+        writeAuditLog('EXPORT_XLS_SAFE', 'INFO', 'Export Excel aman Sheet ' + sheetName + ' (' + rows.length + ' baris).');
+        KGB.showToast('Sheet ' + sheetName + ' diunduh aman (.xls, anti formula injection).');
+      } else {
+        const escCsv = function (val) {
+          return '"' + String(val === null || val === undefined ? '' : val).replace(/"/g, '""') + '"';
+        };
+        const csvContent =
+          '\uFEFF' +
+          [headers.map(escCsv).join(',')].concat(rows.map(function (r) { return r.map(escCsv).join(','); })).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = sheetName + '_KGB_BRMP_Banten_' + dateTag + '.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        writeAuditLog('EXPORT_CSV_SAFE', 'INFO', 'Export CSV aman Sheet ' + sheetName + ' (' + rows.length + ' baris).');
+        KGB.showToast('Sheet ' + sheetName + ' diunduh aman (.csv, anti formula injection).');
+      }
+    }
+
+    // =========================================================================
+    // 14. UTILITAS CLIPBOARD AMAN IFRAME (GOOGLE SITES)
+    // =========================================================================
+    function copyTextSafe(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = String(text || '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      KGB.showToast(successMsg || 'Berhasil disalin ke clipboard.');
+    }
+
+    // =========================================================================
+    // 15. PUSAT KEAMANAN SIBER (KHUSUS ADMIN) — TOMBOL HEADER & MODAL
+    // =========================================================================
+    function ensureSecurityModalRoot() {
+      let root = document.getElementById('badak-sec-modal-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'badak-sec-modal-root';
+        document.body.appendChild(root);
+      }
+      return root;
+    }
+
+    function injectAdminSecurityButton() {
+      const existing = document.getElementById('btn-badak-security-center');
+      if (!sessionProof || sessionProof.role !== 'admin') {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+
+      const logoutBtn = document.getElementById('btn-logout');
+      if (!logoutBtn || !logoutBtn.parentElement) return;
+
+      const isShaActive = isValidSha256Hex(SECURITY_CONFIG.ADMIN_PASSWORD_SHA256);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btn-badak-security-center';
+      btn.className =
+        'px-3 py-2 rounded-xl border text-xs font-bold shadow cursor-pointer flex items-center gap-1.5 transition ' +
+        (isShaActive
+          ? 'bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border-emerald-500/60'
+          : 'bg-amber-950/80 hover:bg-amber-900 text-amber-200 border-amber-500/60');
+      btn.innerHTML =
+        '<svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' +
+        '<span>Keamanan</span>';
+      btn.onclick = function () {
+        secModalOpen = true;
+        pendingCachePurgeConfirm = false;
+        pendingAuditClearConfirm = false;
+        renderSecurityModal();
+      };
+
+      const roleWrap = logoutBtn.parentElement;
+      if (roleWrap.parentElement) {
+        roleWrap.parentElement.insertBefore(btn, roleWrap);
+      }
+    }
+
+    function renderSecurityModal() {
+      const root = ensureSecurityModalRoot();
+      if (!secModalOpen || !sessionProof || sessionProof.role !== 'admin') {
+        root.innerHTML = '';
+        return;
+      }
+
+      const isShaActive = isValidSha256Hex(SECURITY_CONFIG.ADMIN_PASSWORD_SHA256);
+      const logs = loadAuditLogs();
+
+      let tabBodyHtml = '';
+
+      if (secModalTab === 'status') {
+        const items = [
+          {
+            title: 'Autentikasi Admin SHA-256 + Salt',
+            ok: isShaActive,
+            desc: isShaActive
+              ? 'Aktif (Verifikasi constant-time SHA-256 berjalan).'
+              : 'Belum aktif! Buka tab "Hash Admin (SHA-256)" untuk menonaktifkan password plaintext lama.'
+          },
+          {
+            title: 'Anti-Tamper Sesi (CSPRNG Proof) & Auto-Logout',
+            ok: true,
+            desc: 'Aktif — Idle timeout 15 menit, batas sesi 4 jam, deteksi manipulasi role/NIP via DevTools.'
+          },
+          {
+            title: 'Proteksi Integritas Tabel Gaji (PP 5/2024 & Perpres 11/2024)',
+            ok: true,
+            desc: 'Aktif — Seluruh objek tabel regulasi dibekukan (Object.freeze).'
+          },
+          {
+            title: 'Anti Formula Injection (CSV / Excel / Google Sheets)',
+            ok: true,
+            desc: 'Aktif — Sel teks berbahaya (=, +, @, -) dinetralisir otomatis saat ekspor maupun POST.'
+          },
+          {
+            title: 'Allowlist Domain Webhook & Logo + Isolasi Memori Pegawai',
+            ok: true,
+            desc: 'Aktif — Hanya mengizinkan script.google.com & membatasi RAM Pegawai ke NIP miliknya.'
+          },
+          {
+            title: 'Watermark Pratinjau & Blokir Cetak Mode Pegawai',
+            ok: true,
+            desc: 'Aktif — Mode Pegawai diberi watermark diagonal, read-only observer, dan blokir Ctrl+P.'
+          }
+        ];
+
+        const statusCards = items
+          .map(function (it) {
+            return (
+              '<div class="p-3 rounded-xl border ' + (it.ok ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50 border-amber-300') + ' flex items-start gap-2.5">' +
+              '  <span class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0 ' +
+                   (it.ok ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950') + '">' + (it.ok ? '&#10003;' : '!') + '</span>' +
+              '  <div><div class="font-bold text-slate-900">' + U.escHtml(it.title) + '</div><div class="text-slate-600 mt-0.5">' + U.escHtml(it.desc) + '</div></div>' +
+              '</div>'
+            );
+          })
+          .join('');
+
+        const cacheActionHtml = pendingCachePurgeConfirm
+          ? '<div class="flex flex-wrap items-center gap-2">' +
+            '  <span class="text-red-700 font-bold">Yakin hapus seluruh cache History &amp; Karpeg di browser ini?</span>' +
+            '  <button type="button" id="sec-confirm-purge" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">Ya, Hapus Sekarang</button>' +
+            '  <button type="button" id="sec-cancel-purge" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold cursor-pointer">Batal</button>' +
+            '</div>'
+          : '<button type="button" id="sec-ask-purge" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border border-red-300 font-bold cursor-pointer">Hapus Cache Lokal Browser (PC Bersama)</button>';
+
+        tabBodyHtml =
+          '<div class="space-y-3">' +
+          '  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' + statusCards + '</div>' +
+          '  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">' +
+          '    <div>' +
+          '      <div class="font-bold text-slate-800">Mode Deterrence Non-Admin (Anti-Inspect &amp; Klik Kanan SK)</div>' +
+          '      <div class="text-slate-500">Menghambat shortcut F12 / View Source &amp; klik kanan dokumen pada mode Pegawai.</div>' +
+          '    </div>' +
+          '    <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-800">' +
+          '      <input type="checkbox" id="sec-toggle-deterrence" ' + (prefs.deterrenceEnabled ? 'checked' : '') + ' class="w-4 h-4 rounded" />' +
+          '      <span>' + (prefs.deterrenceEnabled ? 'Aktif' : 'Nonaktif') + '</span>' +
+          '    </label>' +
+          '  </div>' +
+          '  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">' +
+          '    <div>' +
+          '      <div class="font-bold text-slate-800">Pembersihan Data Lokal (UU PDP / PC Bersama)</div>' +
+          '      <div class="text-slate-500">Menghapus salinan History, Karpeg, dan IndexedDB di browser ini tanpa menghapus Google Sheets.</div>' +
+          '    </div>' +
+               cacheActionHtml +
+          '  </div>' +
+          '</div>';
+      } else if (secModalTab === 'hash') {
+        const strengthBadge = generatedStrengthInfo
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ' + generatedStrengthInfo.color + '">Kekuatan: ' + U.escHtml(generatedStrengthInfo.label) + '</span>'
+          : '';
+        tabBodyHtml =
+          '<div class="space-y-4">' +
+          '  <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 leading-relaxed">' +
+          '    <strong>Langkah Menutup Temuan [KRITIS-01]:</strong><br />' +
+          '    1) Ketik password Admin baru yang kuat (minimal 12 karakter kombinasi huruf besar, kecil, angka, simbol).<br />' +
+          '    2) Klik <strong>Generate Hash SHA-256</strong>, lalu salin hasilnya.<br />' +
+          '    3) Tempel ke <code class="font-bold">SECURITY_CONFIG.ADMIN_PASSWORD_SHA256</code> di modul keamanan ini, lalu hapus pengecekan password plaintext lama pada <code>index.html</code>.' +
+          '  </div>' +
+          '  <div class="space-y-2">' +
+          '    <div class="flex items-center justify-between">' +
+          '      <label class="font-bold text-slate-800">Password Admin Baru:</label>' +
+                 strengthBadge +
+          '    </div>' +
+          '    <div class="flex flex-col sm:flex-row gap-2">' +
+          '      <input type="password" id="sec-new-admin-pass" autocomplete="new-password" placeholder="Masukkan password Admin baru yang kuat..." class="flex-1 px-3.5 py-2.5 border border-slate-300 rounded-xl font-medium" />' +
+          '      <button type="button" id="sec-btn-gen-hash" class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold cursor-pointer">Generate Hash SHA-256</button>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="p-3.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] space-y-2">' +
+          '    <div class="flex items-center justify-between text-slate-400 font-sans">' +
+          '      <span>Salt Aplikasi: <code class="text-amber-300">' + U.escHtml(SECURITY_CONFIG.APP_SALT) + '</code></span>' +
+                 (generatedHashPreview
+                   ? '<button type="button" id="sec-btn-copy-hash" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer">Salin Hash SHA-256</button>'
+                   : '') +
+          '    </div>' +
+          '    <div class="break-all p-2.5 rounded-lg bg-slate-950 border border-slate-800">' +
+                 (generatedHashPreview ? U.escHtml(generatedHashPreview) : 'Belum ada hash dibuat. Masukkan password di atas lalu klik Generate.') +
+          '    </div>' +
+          '  </div>' +
+          '</div>';
+      } else if (secModalTab === 'audit') {
+        const rowsHtml = logs.length === 0
+          ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada catatan aktivitas keamanan.</td></tr>'
+          : logs.map(function (l) {
+              const sevCls = l.severity === 'CRITICAL'
+                ? 'bg-red-100 text-red-800 border-red-300'
+                : l.severity === 'WARN'
+                ? 'bg-amber-100 text-amber-800 border-amber-300'
+                : 'bg-slate-100 text-slate-700 border-slate-300';
+              return (
+                '<tr class="hover:bg-slate-50">' +
+                '  <td class="py-2 px-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">' + U.escHtml(l.ts) + '</td>' +
+                '  <td class="py-2 px-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + sevCls + '">' + U.escHtml(l.severity) + '</span></td>' +
+                '  <td class="py-2 px-2.5 font-mono font-bold text-slate-800">' + U.escHtml(l.event) + '</td>' +
+                '  <td class="py-2 px-2.5 font-mono text-[11px] text-slate-600">' + U.escHtml(l.actor) + '</td>' +
+                '  <td class="py-2 px-2.5 text-slate-700">' + U.escHtml(l.detail) + '</td>' +
+                '</tr>'
+              );
+            }).join('');
+
+        const clearAuditCtrl = pendingAuditClearConfirm
+          ? '<button type="button" id="sec-confirm-clear-audit" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">Ya, Bersihkan Log</button>' +
+            '<button type="button" id="sec-cancel-clear-audit" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold cursor-pointer">Batal</button>'
+          : '<button type="button" id="sec-ask-clear-audit" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold cursor-pointer">Bersihkan Log</button>';
+
+        tabBodyHtml =
+          '<div class="space-y-3">' +
+          '  <div class="flex flex-wrap items-center justify-between gap-2">' +
+          '    <span class="text-slate-600">Menampilkan <strong>' + logs.length + '</strong> event terakhir (maks. ' + SECURITY_CONFIG.MAX_AUDIT_LOGS + ', NIP tersamarkan).</span>' +
+          '    <div class="flex items-center gap-2">' +
+          '      <button type="button" id="sec-btn-export-audit" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer">Export CSV Aman</button>' +
+                 clearAuditCtrl +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="max-h-72 overflow-y-auto border border-slate-200 rounded-xl">' +
+          '    <table class="w-full border-collapse text-xs"><thead><tr class="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">' +
+          '      <th class="py-2 px-2.5">Waktu</th><th class="py-2 px-2.5">Level</th><th class="py-2 px-2.5">Event</th><th class="py-2 px-2.5">Aktor</th><th class="py-2 px-2.5">Detail</th>' +
+          '    </tr></thead><tbody class="divide-y divide-slate-100">' + rowsHtml + '</tbody></table>' +
+          '  </div>' +
+          '</div>';
+      } else {
+        tabBodyHtml =
+          '<div class="space-y-3">' +
+          '  <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">' +
+          '    <strong>Hardening Backend Google Apps Script (Menutup [KRITIS-02] / UU PDP):</strong><br />' +
+          '    Template ini menutup akses dump anonim <code>doGet()</code>, menambahkan autentikasi token HMAC bertanda tangan, <code>LockService</code>, sanitasi anti formula injection, serta sheet <code>Audit_Log</code>.' +
+          '  </div>' +
+          '  <div class="flex items-center justify-between">' +
+          '    <span class="font-bold text-slate-800">Template Code.gs Terproteksi:</span>' +
+          '    <button type="button" id="sec-btn-copy-codegs" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">Salin Template Code.gs</button>' +
+          '  </div>' +
+          '  <pre class="bg-slate-950 text-emerald-300 p-3.5 rounded-xl overflow-x-auto font-mono text-[11px] leading-relaxed max-h-72">' + U.escHtml(HARDENED_CODE_GS_TEMPLATE) + '</pre>' +
+          '</div>';
+      }
+
+      const tabBtnCls = function (t) {
+        return 'px-3 py-2 rounded-xl text-xs font-bold cursor-pointer transition ' +
+          (secModalTab === t ? 'bg-slate-900 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+      };
+
+      root.innerHTML =
+        '<div class="fixed inset-0 z-[55] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">' +
+        '  <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">' +
+        '    <div class="bg-gradient-to-r from-slate-950 via-emerald-950 to-slate-900 text-white px-6 py-4 flex items-center justify-between">' +
+        '      <div>' +
+        '        <h3 class="font-bold text-base">Pusat Keamanan Siber BADAK KGB (v' + SECURITY_CONFIG.VERSION + ')</h3>' +
+        '        <p class="text-xs text-emerald-300">Defense-in-Depth &bull; Pelindungan Data Pribadi ASN BRMP Banten</p>' +
+        '      </div>' +
+        '      <button type="button" id="sec-modal-close" class="text-white/70 hover:text-white font-bold text-xl px-2 cursor-pointer">&times;</button>' +
+        '    </div>' +
+        '    <div class="px-6 pt-4 pb-3 border-b border-slate-200 flex flex-wrap gap-2">' +
+        '      <button type="button" data-sec-tab="status" class="' + tabBtnCls('status') + '">Status &amp; Proteksi</button>' +
+        '      <button type="button" data-sec-tab="hash" class="' + tabBtnCls('hash') + '">Hash Admin (SHA-256)</button>' +
+        '      <button type="button" data-sec-tab="audit" class="' + tabBtnCls('audit') + '">Jejak Audit (' + logs.length + ')</button>' +
+        '      <button type="button" data-sec-tab="codegs" class="' + tabBtnCls('codegs') + '">Hardening Code.gs</button>' +
+        '    </div>' +
+        '    <div class="p-6 overflow-y-auto text-xs flex-1">' + tabBodyHtml + '</div>' +
+        '    <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">' +
+        '      <span>Sesi Admin terproteksi CSPRNG &bull; Auto-logout 15 menit idle</span>' +
+        '      <button type="button" id="sec-modal-close-footer" class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer">Tutup</button>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      bindSecurityModalEvents();
+    }
+
+    function bindSecurityModalEvents() {
+      const closeFn = function () {
+        secModalOpen = false;
+        pendingCachePurgeConfirm = false;
+        pendingAuditClearConfirm = false;
+        renderSecurityModal();
+      };
+
+      const closeTop = document.getElementById('sec-modal-close');
+      if (closeTop) closeTop.onclick = closeFn;
+      const closeFoot = document.getElementById('sec-modal-close-footer');
+      if (closeFoot) closeFoot.onclick = closeFn;
+
+      document.querySelectorAll('[data-sec-tab]').forEach(function (btn) {
+        btn.onclick = function () {
+          secModalTab = btn.getAttribute('data-sec-tab') || 'status';
+          pendingCachePurgeConfirm = false;
+          pendingAuditClearConfirm = false;
+          renderSecurityModal();
+        };
+      });
+
+      const detChk = document.getElementById('sec-toggle-deterrence');
+      if (detChk) {
+        detChk.onchange = function (e) {
+          prefs.deterrenceEnabled = Boolean(e.target.checked);
+          savePrefs();
+          writeAuditLog('PREFS_UPDATED', 'INFO', 'Mode deterrence non-admin diubah ke: ' + (prefs.deterrenceEnabled ? 'Aktif' : 'Nonaktif'));
+          renderSecurityModal();
+        };
+      }
+
+      const askPurge = document.getElementById('sec-ask-purge');
+      if (askPurge) {
+        askPurge.onclick = function () {
+          pendingCachePurgeConfirm = true;
+          renderSecurityModal();
+        };
+      }
+      const cancelPurge = document.getElementById('sec-cancel-purge');
+      if (cancelPurge) {
+        cancelPurge.onclick = function () {
+          pendingCachePurgeConfirm = false;
+          renderSecurityModal();
+        };
+      }
+      const confirmPurge = document.getElementById('sec-confirm-purge');
+      if (confirmPurge) {
+        confirmPurge.onclick = function () {
+          purgeLocalCache(true);
+          pendingCachePurgeConfirm = false;
+          writeAuditLog('CACHE_PURGED', 'INFO', 'Seluruh cache lokal browser & IndexedDB dihapus oleh Admin.');
+          renderSecurityModal();
+          KGB.showToast('Cache lokal History, Karpeg, dan IndexedDB berhasil dibersihkan.');
+        };
+      }
+
+      const genHashBtn = document.getElementById('sec-btn-gen-hash');
+      if (genHashBtn) {
+        genHashBtn.onclick = function () {
+          const inp = document.getElementById('sec-new-admin-pass');
+          const rawPw = inp ? String(inp.value || '').trim() : '';
+          if (rawPw.length < 8) {
+            KGB.showToast('Password Admin baru minimal 8 karakter (disarankan >= 12 karakter).', 'error');
+            return;
+          }
+          generatedStrengthInfo = evaluatePasswordStrength(rawPw);
+          sha256Hex(SECURITY_CONFIG.APP_SALT + ':' + rawPw).then(function (hex) {
+            generatedHashPreview = hex;
+            writeAuditLog('ADMIN_HASH_GENERATED', 'INFO', 'Hash SHA-256 password Admin baru dibuat.');
+            renderSecurityModal();
+          });
+        };
+      }
+
+      const copyHashBtn = document.getElementById('sec-btn-copy-hash');
+      if (copyHashBtn) {
+        copyHashBtn.onclick = function () {
+          copyTextSafe(generatedHashPreview, 'Hash SHA-256 berhasil disalin! Tempel ke ADMIN_PASSWORD_SHA256.');
+        };
+      }
+
+      const exportAuditBtn = document.getElementById('sec-btn-export-audit');
+      if (exportAuditBtn) {
+        exportAuditBtn.onclick = function () {
+          exportAuditLogsCsv();
+        };
+      }
+
+      const askClearAudit = document.getElementById('sec-ask-clear-audit');
+      if (askClearAudit) {
+        askClearAudit.onclick = function () {
+          pendingAuditClearConfirm = true;
+          renderSecurityModal();
+        };
+      }
+      const cancelClearAudit = document.getElementById('sec-cancel-clear-audit');
+      if (cancelClearAudit) {
+        cancelClearAudit.onclick = function () {
+          pendingAuditClearConfirm = false;
+          renderSecurityModal();
+        };
+      }
+      const confirmClearAudit = document.getElementById('sec-confirm-clear-audit');
+      if (confirmClearAudit) {
+        confirmClearAudit.onclick = function () {
+          clearAuditLogs();
+          pendingAuditClearConfirm = false;
+          renderSecurityModal();
+          KGB.showToast('Jejak audit lokal telah dibersihkan.');
+        };
+      }
+
+      const copyCodeGsBtn = document.getElementById('sec-btn-copy-codegs');
+      if (copyCodeGsBtn) {
+        copyCodeGsBtn.onclick = function () {
+          copyTextSafe(HARDENED_CODE_GS_TEMPLATE, 'Template Code.gs terproteksi berhasil disalin!');
+        };
+      }
+    }
+
+    // =========================================================================
+    // 16. REGISTRASI MODUL KE API RESMI window.BADAK_KGB.registerModule
+    // =========================================================================
+    function handlePostRenderSecurity(api) {
+      const auth = api.state.authSession;
+
+      // Tangkap keberhasilan login sah pada mode kompatibilitas awal sebelum cek tamper
+      if (!wasAuthenticated && auth && auth.isAuthenticated && (isProcessingLoginSubmit || Date.now() <= loginIntentUntil)) {
+        finalizeAuthorizedLogin(auth, false);
+      }
+
+      if (!verifySessionIntegrity()) return;
+
+      enforceTrustedWebhookAndLogo();
+      updatePrintBodyGuard();
+      applyUserWatermark();
+      attachUserFieldsetGuard();
+      injectAdminSecurityButton();
+    }
+
+    KGB.registerModule({
+      id: 'modul-keamanan-siber-badak-kgb',
+      onInit: function (api) {
+        freezeRegulationTables();
+        enforceTrustedWebhookAndLogo();
+        wrapGlobalFetch();
+        wrapPrintHandler();
+        updatePrintBodyGuard();
+        enhanceLoginScreenSecurity();
+
+        // Amankan modul-persistensi-history agar TIDAK menulis IndexedDB saat mode Pegawai (User)
+        (api.state.customModules || []).forEach(function (mod) {
+          if (mod && mod.id === 'modul-persistensi-history' && typeof mod.onAfterRender === 'function') {
+            const origModAfterRender = mod.onAfterRender;
+            mod.onAfterRender = function (a) {
+              if (!sessionProof || sessionProof.role !== 'admin') return;
+              return origModAfterRender.call(mod, a);
+            };
+          }
+        });
+
+        // Fallback hook pada BADAK_UI.render agar tetap sinkron meski ada render di luar jalur standar
+        if (window.BADAK_UI && typeof window.BADAK_UI.render === 'function' && !window.BADAK_UI.__secWrapped) {
+          const origRender = window.BADAK_UI.render;
+          window.BADAK_UI.render = function () {
+            const result = origRender.apply(this, arguments);
+            try {
+              if (KGB.state.authSession && KGB.state.authSession.isAuthenticated) {
+                handlePostRenderSecurity(KGB);
+              } else {
+                enhanceLoginScreenSecurity();
+              }
+            } catch (e) {}
+            return result;
+          };
+          window.BADAK_UI.__secWrapped = true;
+        }
+
+        // Pemeriksaan integritas & idle timeout berkala setiap 2 detik
+        setInterval(function () {
+          verifySessionIntegrity();
+          if (!sessionProof && getRemainingLockMs() > 0) {
+            enhanceLoginScreenSecurity();
+          }
+        }, 2000);
+      },
+
+      onAfterRender: function (api) {
+        handlePostRenderSecurity(api);
+      }
+    });
+  })();
+</script>
+
+<!-- =========================================================================
+     MODUL KEAMANAN SIBER BADAK KGB (BRMP BANTEN) — SIAP TEMPEL DI ATAS </body>
+     Versi   : 2.1 (Defensive Security Hardening - Standar BADAK Security Suite)
+     Kompat. : BADAK KGB Google Sites (Single-File HTML + Iframe Google Sites)
+     Catatan : Tempel seluruh blok <style> dan <script> ini tepat di atas </body>
+               pada index.html tanpa perlu menulis ulang HTML aplikasi utama.
+     ========================================================================= -->
+<style id="badak-sec-styles">
+  /* 1. Blokir cetak via Ctrl+P / menu browser untuk mode Non-Admin (Pegawai / Guest) */
+  #badak-sec-print-blocked-msg {
+    display: none;
+  }
+  @media print {
+    body.badak-sec-no-print #badak-app,
+    body.badak-sec-no-print #sk-printable-area,
+    body.badak-sec-no-print #badak-modal-root,
+    body.badak-sec-no-print #badak-sec-modal-root,
+    body.badak-sec-no-print #badak-sec-banner-root {
+      display: none !important;
+      visibility: hidden !important;
+    }
+    body.badak-sec-no-print #badak-sec-print-blocked-msg {
+      display: flex !important;
+      visibility: visible !important;
+      position: fixed;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24mm;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 13pt;
+      line-height: 1.6;
+      z-index: 999999;
+    }
+  }
+
+  /* 2. Watermark diagonal CSS murni untuk pratinjau SK pada mode Pegawai (User) */
+  #sk-printable-area.badak-sec-watermarked {
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .badak-sec-wm-layer {
+    position: absolute;
+    inset: -30%;
+    pointer-events: none;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    transform: rotate(-32deg);
+    opacity: 0.11;
+    overflow: hidden;
+  }
+  .badak-sec-wm-row {
+    white-space: nowrap;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #0f172a;
+    text-transform: uppercase;
+  }
+</style>
+
+<script id="badak-security-module">
+  (function () {
+    'use strict';
+
+    // Pastikan modul inti aplikasi BADAK KGB sudah termuat
+    if (!window.BADAK_KGB || !window.BADAK_UTILS) return;
+    if (window.__BADAK_KGB_SECURITY_LOADED__) return;
+    window.__BADAK_KGB_SECURITY_LOADED__ = true;
+
+    const U = window.BADAK_UTILS;
+    const KGB = window.BADAK_KGB;
+    const DOC = window.BADAK_SK_DOC;
+
+    // =========================================================================
+    // 1. KONFIGURASI KEAMANAN TERPUSAT
+    // =========================================================================
+    // PENTING:
+    // Untuk menutup temuan [KRITIS-01] (password plaintext hardcoded), login
+    // sebagai Admin -> klik tombol "Keamanan" -> tab "Hash Admin (SHA-256)",
+    // buat hash password baru, lalu tempel hasil 64-karakter hex ke
+    // ADMIN_PASSWORD_SHA256 di bawah ini. Setelah itu hapus pengecekan
+    // password plaintext lama di index.html.
+    const SECURITY_CONFIG = Object.freeze({
+      VERSION: '2.1.0',
+      APP_SALT: 'BADAK-KGB-BRMP-BANTEN-2026-V2',
+      ADMIN_PASSWORD_SHA256: '', // Tempel hash SHA-256 hex (64 karakter) di sini
+      MAX_LOGIN_ATTEMPTS: 5,
+      LOCKOUT_MS: 5 * 60 * 1000,            // Kunci 5 menit setelah 5x gagal
+      LOCKOUT_ESCALATED_MS: 15 * 60 * 1000, // Kunci 15 menit jika lockout berulang
+      IDLE_TIMEOUT_MS: 15 * 60 * 1000,      // Auto-logout setelah 15 menit idle
+      IDLE_WARN_MS: 60 * 1000,              // Peringatan 60 detik sebelum auto-logout
+      ABSOLUTE_SESSION_MS: 4 * 60 * 60 * 1000, // Batas sesi maksimal 4 jam
+      SAVE_COOLDOWN_MS: 2500,               // Anti double-submit simpan SK (2,5 detik)
+      MAX_AUDIT_LOGS: 100,
+      ALLOWED_WEBHOOK_HOSTS: Object.freeze([
+        'script.google.com',
+        'script.googleusercontent.com'
+      ]),
+      ALLOWED_LOGO_HOSTS: Object.freeze([
+        'pertanian.go.id',
+        'brmp.pertanian.go.id',
+        'lh3.googleusercontent.com',
+        'drive.google.com'
+      ]),
+      DEFAULT_SAFE_WEBHOOK:
+        'https://script.google.com/macros/s/AKfycbzpIlSos5blpGFsWhZ-jH8mZNGyaLIqzRaWBOM8jgxxAi-wFkjySLN1vcme4z7ETXHGCA/exec',
+      STORAGE_KEYS: Object.freeze({
+        LOCKOUT: 'badak_kgb_sec_lock_v2',
+        AUDIT: 'badak_kgb_sec_audit_v2',
+        PREFS: 'badak_kgb_sec_prefs_v2'
+      })
+    });
+
+    // =========================================================================
+    // 2. TEMPLATE CODE.GS TERHARDENING (SERVER-SIDE AUTH + RBAC + ANTI-INJECTION)
+    // =========================================================================
+    const HARDENED_CODE_GS_TEMPLATE = [
+      '// =========================================================================',
+      '// CODE.GS TERHARDENING — BADAK KGB BRMP BANTEN (SERVER-SIDE AUTH & RBAC)',
+      '// Simpan di Project Settings -> Script Properties:',
+      '//   ADMIN_SALT      : string acak minimal 16 karakter',
+      '//   ADMIN_PASS_HASH : SHA-256 hex dari (ADMIN_SALT + ":" + passwordAdminBaru)',
+      '//   TOKEN_SECRET    : string acak minimal 32 karakter',
+      '// =========================================================================',
+      '',
+      'function sha256Hex_(text) {',
+      '  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8);',
+      '  return bytes.map(function (b) { return ("0" + (b & 0xff).toString(16)).slice(-2); }).join("");',
+      '}',
+      '',
+      'function timingSafeEqual_(a, b) {',
+      '  a = String(a || ""); b = String(b || "");',
+      '  if (a.length !== b.length) return false;',
+      '  var diff = 0;',
+      '  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);',
+      '  return diff === 0;',
+      '}',
+      '',
+      'function safeCell_(val) {',
+      '  if (typeof val === "number") return val;',
+      '  var s = String(val === null || val === undefined ? "" : val);',
+      '  if (s === "-") return s;',
+      '  if (/^[\\t\\r]*[=+@]/.test(s) || /^[\\t\\r]*-[^\\s]/.test(s)) return "\'" + s;',
+      '  return s;',
+      '}',
+      '',
+      'function signToken_(role, nip) {',
+      '  var secret = PropertiesService.getScriptProperties().getProperty("TOKEN_SECRET");',
+      '  var payload = Utilities.base64EncodeWebSafe(JSON.stringify({',
+      '    role: role, nip: nip || "", exp: Date.now() + (2 * 60 * 60 * 1000)',
+      '  }));',
+      '  var sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret));',
+      '  return payload + "." + sig;',
+      '}',
+      '',
+      'function verifyToken_(token) {',
+      '  try {',
+      '    var parts = String(token || "").split(".");',
+      '    if (parts.length !== 2) return null;',
+      '    var secret = PropertiesService.getScriptProperties().getProperty("TOKEN_SECRET");',
+      '    var expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(parts[0], secret));',
+      '    if (!timingSafeEqual_(parts[1], expected)) return null;',
+      '    var data = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString());',
+      '    if (!data || Date.now() > data.exp) return null;',
+      '    return data;',
+      '  } catch (e) { return null; }',
+      '}',
+      '',
+      'function logAudit_(action, actor, detail) {',
+      '  var ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '  var sh = ss.getSheetByName("Audit_Log") || ss.insertSheet("Audit_Log");',
+      '  if (sh.getLastRow() === 0) sh.appendRow(["Timestamp", "Aksi", "Aktor", "Detail"]);',
+      '  sh.appendRow([new Date().toISOString(), safeCell_(action), safeCell_(actor), safeCell_(detail)]);',
+      '}',
+      '',
+      'function jsonOut_(obj) {',
+      '  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);',
+      '}',
+      '',
+      '// Tutup akses dump data anonim via GET',
+      'function doGet() {',
+      '  return jsonOut_({ status: "error", message: "Akses langsung ditolak. Gunakan POST terautentikasi." });',
+      '}',
+      '',
+      'function doPost(e) {',
+      '  var lock = LockService.getScriptLock();',
+      '  try {',
+      '    lock.waitLock(10000);',
+      '    var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");',
+      '    var action = String(body.action || "");',
+      '    var props = PropertiesService.getScriptProperties();',
+      '',
+      '    if (action === "login") {',
+      '      var cred = String(body.credential || "").trim();',
+      '      var salt = props.getProperty("ADMIN_SALT") || "";',
+      '      var expectedHash = props.getProperty("ADMIN_PASS_HASH") || "";',
+      '      if (expectedHash && timingSafeEqual_(sha256Hex_(salt + ":" + cred), expectedHash)) {',
+      '        logAudit_("LOGIN_ADMIN", "ADMIN", "Login sukses");',
+      '        return jsonOut_({ status: "success", role: "admin", token: signToken_("admin", "") });',
+      '      }',
+      '      var cleanNip = cred.replace(/\\s+/g, "");',
+      '      if (/^\\d{18}$/.test(cleanNip)) {',
+      '        var ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '        var shP = ss.getSheetByName("Data_Pegawai");',
+      '        var vals = shP ? shP.getDataRange().getDisplayValues() : [];',
+      '        for (var i = 1; i < vals.length; i++) {',
+      '          if (String(vals[i][0]).replace(/^\'/, "").trim() === cleanNip) {',
+      '            logAudit_("LOGIN_USER", cleanNip, "Login pegawai sukses");',
+      '            return jsonOut_({ status: "success", role: "user", nip: cleanNip, token: signToken_("user", cleanNip) });',
+      '          }',
+      '        }',
+      '      }',
+      '      logAudit_("LOGIN_FAIL", "ANON", "Kredensial ditolak");',
+      '      return jsonOut_({ status: "error", message: "Kredensial tidak valid." });',
+      '    }',
+      '',
+      '    var session = verifyToken_(body.token);',
+      '    if (!session) return jsonOut_({ status: "error", message: "Token tidak valid atau kedaluwarsa." });',
+      '',
+      '    if (action === "saveHistory") {',
+      '      if (session.role !== "admin") {',
+      '        logAudit_("FORBIDDEN_SAVE", session.nip || "USER", "Percobaan tulis tanpa hak Admin");',
+      '        return jsonOut_({ status: "error", message: "Hanya Admin yang dapat menyimpan SK KGB." });',
+      '      }',
+      '      if (!body.nomorSk || String(body.nomorSk).indexOf("****") !== -1) {',
+      '        return jsonOut_({ status: "error", message: "Nomor SK masih mengandung placeholder ****." });',
+      '      }',
+      '      var ss2 = SpreadsheetApp.getActiveSpreadsheet();',
+      '      var shH = ss2.getSheetByName("History") || ss2.insertSheet("History");',
+      '      shH.appendRow([',
+      '        safeCell_(body.timestamp), safeCell_(body.nomorSk), safeCell_(body.tanggalSk),',
+      '        "\'" + String(body.nip || "").replace(/[^0-9]/g, ""), safeCell_(body.nama),',
+      '        safeCell_(body.jenisPegawai || "PNS"), safeCell_(body.pangkat), safeCell_(body.golongan),',
+      '        safeCell_(body.jabatan), safeCell_(body.unitKerja), Number(body.gajiLama) || 0,',
+      '        Number(body.gajiBaru) || 0, safeCell_(body.terbilangBaru), Number(body.mkgBaruTahun) || 0,',
+      '        Number(body.mkgBaruBulan) || 0, safeCell_(body.tmtKgbBaru), safeCell_(body.tmtKgbBerikutnya),',
+      '        safeCell_(body.pejabatNama), safeCell_(body.pejabatSkLama), safeCell_(body.noSkLama),',
+      '        safeCell_(body.tglSkLama), safeCell_(body.tmtKgbLama), Number(body.mkgLamaTahun) || 0,',
+      '        Number(body.mkgLamaBulan) || 0, safeCell_(body.karpeg)',
+      '      ]);',
+      '      logAudit_("SAVE_HISTORY", "ADMIN", safeCell_(body.nomorSk));',
+      '      return jsonOut_({ status: "success" });',
+      '    }',
+      '',
+      '    return jsonOut_({ status: "error", message: "Aksi tidak dikenal." });',
+      '  } catch (err) {',
+      '    return jsonOut_({ status: "error", message: "Kesalahan server internal." });',
+      '  } finally {',
+      '    try { lock.releaseLock(); } catch (ignore) {}',
+      '  }',
+      '}'
+    ].join('\n');
+
+    // =========================================================================
+    // 3. STATE INTERNAL KEAMANAN (TERISOLASI DALAM CLOSURE — TIDAK DI WINDOW)
+    // =========================================================================
+    let sessionProof = null; // { token, role, userNip, issuedAt, lastActivity }
+    let wasAuthenticated = false;
+    let isProcessingLoginSubmit = false;
+    let loginIntentUntil = 0;
+    let lastSaveAttemptAt = 0;
+    let lastActivityPingAt = 0;
+    let secModalOpen = false;
+    let secModalTab = 'status'; // 'status' | 'hash' | 'audit' | 'codegs'
+    let pendingCachePurgeConfirm = false;
+    let pendingAuditClearConfirm = false;
+    let idleBannerShown = false;
+    let generatedHashPreview = '';
+    let generatedStrengthInfo = null;
+    let fieldsetObserver = null;
+    let prefs = loadPrefs();
+
+    // =========================================================================
+    // 4. UTILITAS KRIPTOGRAFI, SANITASI, ALLOWLIST & DEEP FREEZE
+    // =========================================================================
+    function generateCryptoToken(byteLen) {
+      const len = byteLen || 24;
+      const bytes = new Uint8Array(len);
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        window.crypto.getRandomValues(bytes);
+      } else {
+        for (let i = 0; i < len; i++) {
+          bytes[i] = Math.floor(Math.random() * 256);
+        }
+      }
+      return Array.from(bytes)
+        .map(function (b) { return ('0' + b.toString(16)).slice(-2); })
+        .join('');
+    }
+
+    // Fallback SHA-256 murni JS (FIPS 180-4) bila dijalankan di konteks non-HTTPS / file://
+    function sha256FallbackSync(asciiInput) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      // Konversi UTF-8 ke byte string
+      const str = unescape(encodeURIComponent(String(asciiInput)));
+      const maxWord = Math.pow(2, 32);
+      const words = [];
+      const bitLength = str.length * 8;
+      let i, j;
+
+      const hash = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+      ];
+      const k = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+
+      for (i = 0; i < str.length; i++) {
+        words[i >> 2] |= str.charCodeAt(i) << ((3 - (i % 4)) * 8);
+      }
+      words[str.length >> 2] |= 0x80 << ((3 - (str.length % 4)) * 8);
+      words[(((str.length + 8) >> 6) + 1) * 16 - 2] = Math.floor(bitLength / maxWord);
+      words[(((str.length + 8) >> 6) + 1) * 16 - 1] = bitLength;
+
+      for (j = 0; j < words.length;) {
+        const w = words.slice(j, (j += 16));
+        const oldHash = hash.slice(0);
+
+        for (i = 0; i < 64; i++) {
+          const w15 = w[i - 15];
+          const w2 = w[i - 2];
+          const a = hash[0];
+          const e = hash[4];
+          const temp1 =
+            hash[7] +
+            (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+            ((e & hash[5]) ^ ((~e) & hash[6])) +
+            k[i] +
+            (w[i] =
+              i < 16
+                ? w[i]
+                : (w[i - 16] +
+                    (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                    w[i - 7] +
+                    (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                  0);
+          const temp2 =
+            (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+            ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+
+          hash.unshift((temp1 + temp2) | 0);
+          hash[4] = (hash[4] + temp1) | 0;
+          hash.pop();
+        }
+        for (i = 0; i < 8; i++) {
+          hash[i] = (hash[i] + oldHash[i]) | 0;
+        }
+      }
+
+      let hex = '';
+      for (i = 0; i < 8; i++) {
+        for (j = 3; j >= 0; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          hex += (b < 16 ? '0' : '') + b.toString(16);
+        }
+      }
+      return hex;
+    }
+
+    function sha256Hex(text) {
+      const str = String(text || '');
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        try {
+          const data = new TextEncoder().encode(str);
+          return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
+            return Array.from(new Uint8Array(buf))
+              .map(function (b) { return ('0' + b.toString(16)).slice(-2); })
+              .join('');
+          }).catch(function () {
+            return sha256FallbackSync(str);
+          });
+        } catch (e) {
+          return Promise.resolve(sha256FallbackSync(str));
+        }
+      }
+      return Promise.resolve(sha256FallbackSync(str));
+    }
+
+    function timingSafeEqual(a, b) {
+      const sa = String(a || '');
+      const sb = String(b || '');
+      if (sa.length !== sb.length) return false;
+      let diff = 0;
+      for (let i = 0; i < sa.length; i++) {
+        diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+      }
+      return diff === 0;
+    }
+
+    function isValidSha256Hex(val) {
+      return typeof val === 'string' && /^[a-f0-9]{64}$/i.test(val.trim());
+    }
+
+    function maskNip(nip) {
+      const clean = String(nip || '').replace(/\s+/g, '');
+      if (clean.length < 10) return clean || '-';
+      return clean.slice(0, 6) + '••••••••' + clean.slice(-4);
+    }
+
+    function evaluatePasswordStrength(pw) {
+      const s = String(pw || '');
+      let score = 0;
+      if (s.length >= 10) score += 1;
+      if (s.length >= 14) score += 1;
+      if (/[a-z]/.test(s) && /[A-Z]/.test(s)) score += 1;
+      if (/\d/.test(s)) score += 1;
+      if (/[^A-Za-z0-9]/.test(s)) score += 1;
+      if (score <= 2) return { label: 'Lemah', color: 'text-red-700 bg-red-100 border-red-300', score: score };
+      if (score <= 3) return { label: 'Sedang', color: 'text-amber-800 bg-amber-100 border-amber-300', score: score };
+      return { label: 'Kuat', color: 'text-emerald-800 bg-emerald-100 border-emerald-300', score: score };
+    }
+
+    // Anti Formula Injection untuk CSV / Excel / Google Sheets (CWE-1236)
+    function sanitizeSpreadsheetCell(val) {
+      if (typeof val === 'number') return val;
+      const s = String(val === null || val === undefined ? '' : val);
+      if (s === '' || s === '-') return s;
+      // Jangan menggandakan apostrof untuk sel yang memang sudah diberi prefix ' (seperti NIP)
+      if (s.charAt(0) === "'") return s;
+      if (/^[\t\r\n]*[=+@]/.test(s) || /^[\t\r\n]*-[^\s]/.test(s)) {
+        return "'" + s;
+      }
+      return s;
+    }
+
+    function isTrustedWebhookUrl(rawUrl) {
+      try {
+        const parsed = new URL(String(rawUrl || '').trim());
+        if (parsed.protocol !== 'https:') return false;
+        const host = parsed.hostname.toLowerCase();
+        if (SECURITY_CONFIG.ALLOWED_WEBHOOK_HOSTS.indexOf(host) === -1) return false;
+        if (host === 'script.google.com' && !/^\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/.test(parsed.pathname)) {
+          return false;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function isTrustedLogoUrl(rawUrl) {
+      try {
+        const parsed = new URL(String(rawUrl || '').trim());
+        if (parsed.protocol !== 'https:') return false;
+        const host = parsed.hostname.toLowerCase();
+        return SECURITY_CONFIG.ALLOWED_LOGO_HOSTS.some(function (allowed) {
+          return host === allowed || host.endsWith('.' + allowed);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function deepFreeze(obj) {
+      if (!obj || typeof obj !== 'object' || Object.isFrozen(obj)) return obj;
+      Object.keys(obj).forEach(function (k) {
+        deepFreeze(obj[k]);
+      });
+      return Object.freeze(obj);
+    }
+
+    // Bekukan tabel regulasi gaji PP 5/2024 & Perpres 11/2024 agar tidak bisa diubah via DevTools
+    function freezeRegulationTables() {
+      try {
+        deepFreeze(U.PP5_2024_TABLE);
+        deepFreeze(U.PERPRES11_2024_TABLE);
+        deepFreeze(U.GOLONGAN_LIST);
+        deepFreeze(U.GOLONGAN_PPPK_LIST);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 5. PREFERENSI KEAMANAN & JEJAK AUDIT LOKAL
+    // =========================================================================
+    function loadPrefs() {
+      const defaults = { deterrenceEnabled: true };
+      try {
+        const raw = localStorage.getItem(SECURITY_CONFIG.STORAGE_KEYS.PREFS);
+        if (raw) return Object.assign(defaults, JSON.parse(raw));
+      } catch (e) {}
+      return defaults;
+    }
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(SECURITY_CONFIG.STORAGE_KEYS.PREFS, JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    function loadAuditLogs() {
+      try {
+        const raw = localStorage.getItem(SECURITY_CONFIG.STORAGE_KEYS.AUDIT);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function writeAuditLog(eventCode, severity, detail) {
+      try {
+        const logs = loadAuditLogs();
+        const now = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        const ts =
+          now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' +
+          pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+        const actor = sessionProof
+          ? (sessionProof.role === 'admin' ? 'ADMIN' : 'USER:' + maskNip(sessionProof.userNip))
+          : 'ANON';
+
+        logs.unshift({
+          ts: ts,
+          event: String(eventCode || 'EVENT'),
+          severity: String(severity || 'INFO'),
+          actor: actor,
+          detail: String(detail || '')
+        });
+        if (logs.length > SECURITY_CONFIG.MAX_AUDIT_LOGS) {
+          logs.length = SECURITY_CONFIG.MAX_AUDIT_LOGS;
+        }
+        localStorage.setItem(SECURITY_CONFIG.STORAGE_KEYS.AUDIT, JSON.stringify(logs));
+      } catch (e) {}
+    }
+
+    function clearAuditLogs() {
+      try {
+        localStorage.removeItem(SECURITY_CONFIG.STORAGE_KEYS.AUDIT);
+      } catch (e) {}
+    }
+
+    function exportAuditLogsCsv() {
+      const logs = loadAuditLogs();
+      const headers = ['Timestamp', 'Event', 'Severity', 'Aktor', 'Detail'];
+      const escCsv = function (val) {
+        return '"' + String(sanitizeSpreadsheetCell(val)).replace(/"/g, '""') + '"';
+      };
+      const lines = [headers.map(escCsv).join(',')].concat(
+        logs.map(function (l) {
+          return [l.ts, l.event, l.severity, l.actor, l.detail].map(escCsv).join(',');
+        })
+      );
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Audit_Keamanan_BADAK_KGB_' + new Date().toISOString().slice(0, 10) + '.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      writeAuditLog('AUDIT_EXPORT', 'INFO', 'Ekspor log audit keamanan ke CSV.');
+      KGB.showToast('Log audit keamanan berhasil diekspor ke CSV.');
+    }
+
+    // =========================================================================
+    // 6. PROTEKSI BRUTE-FORCE & LOCKOUT PROGRESIF
+    // =========================================================================
+    function loadLockoutState() {
+      try {
+        const raw = localStorage.getItem(SECURITY_CONFIG.STORAGE_KEYS.LOCKOUT);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              fails: Number(parsed.fails) || 0,
+              lockUntil: Number(parsed.lockUntil) || 0,
+              lockCount: Number(parsed.lockCount) || 0
+            };
+          }
+        }
+      } catch (e) {}
+      return { fails: 0, lockUntil: 0, lockCount: 0 };
+    }
+
+    function saveLockoutState(obj) {
+      try {
+        localStorage.setItem(SECURITY_CONFIG.STORAGE_KEYS.LOCKOUT, JSON.stringify(obj));
+      } catch (e) {}
+    }
+
+    function getRemainingLockMs() {
+      const st = loadLockoutState();
+      const rem = st.lockUntil - Date.now();
+      return rem > 0 ? rem : 0;
+    }
+
+    function recordFailedLoginAttempt(reason) {
+      const st = loadLockoutState();
+      st.fails += 1;
+      if (st.fails >= SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS) {
+        st.lockCount += 1;
+        const dur = st.lockCount >= 2 ? SECURITY_CONFIG.LOCKOUT_ESCALATED_MS : SECURITY_CONFIG.LOCKOUT_MS;
+        st.lockUntil = Date.now() + dur;
+        st.fails = 0;
+        saveLockoutState(st);
+        writeAuditLog('LOGIN_LOCKOUT', 'CRITICAL', 'Brute-force lockout aktif (' + Math.round(dur / 60000) + ' menit): ' + reason);
+        return { locked: true, remainingMs: dur, attemptsLeft: 0 };
+      }
+      saveLockoutState(st);
+      writeAuditLog('LOGIN_FAILED', 'WARN', 'Percobaan login gagal (' + st.fails + '/' + SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS + '): ' + reason);
+      return {
+        locked: false,
+        remainingMs: 0,
+        attemptsLeft: Math.max(0, SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS - st.fails)
+      };
+    }
+
+    function resetLoginAttempts() {
+      saveLockoutState({ fails: 0, lockUntil: 0, lockCount: 0 });
+    }
+
+    // =========================================================================
+    // 7. ISOLASI MEMORI PEGAWAI & PEMBERSIHAN CACHE PC BERSAMA
+    // =========================================================================
+    function isolateUserMemory(userNip) {
+      const norm = String(userNip || '').replace(/\s+/g, '');
+      if (!norm) return;
+      const st = KGB.state;
+      st.pegawaiList = (st.pegawaiList || []).filter(function (p) {
+        return String(p && p.nip || '').replace(/\s+/g, '') === norm;
+      });
+      st.historyList = (st.historyList || []).filter(function (h) {
+        return String(h && h.nip || '').replace(/\s+/g, '') === norm;
+      });
+      const ownKarpeg = st.karpegLocalMap && st.karpegLocalMap[norm];
+      st.karpegLocalMap = ownKarpeg ? (function () { const m = {}; m[norm] = ownKarpeg; return m; })() : {};
+    }
+
+    function purgeLocalCache(includeIndexedDb) {
+      try {
+        localStorage.removeItem('brmp_kgb_history_list');
+        localStorage.removeItem('brmp_kgb_karpeg_map');
+      } catch (e) {}
+      try {
+        sessionStorage.removeItem('brmp_kgb_history_list');
+        sessionStorage.removeItem('brmp_kgb_karpeg_map');
+      } catch (e) {}
+      if (includeIndexedDb && window.indexedDB) {
+        try {
+          window.indexedDB.deleteDatabase('BADAK_KGB_DB');
+        } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 8. PROTEKSI WEBHOOK, LOGO & SANITASI PAYLOAD FETCH
+    // =========================================================================
+    function enforceTrustedWebhookAndLogo() {
+      const st = KGB.state;
+      if (st.webhookUrl && !isTrustedWebhookUrl(st.webhookUrl)) {
+        writeAuditLog('UNTRUSTED_WEBHOOK_BLOCKED', 'CRITICAL', 'URL Webhook tidak dipercaya direset ke default aman.');
+        st.webhookUrl = SECURITY_CONFIG.DEFAULT_SAFE_WEBHOOK;
+        try {
+          localStorage.setItem('brmp_kgb_webhook_url', SECURITY_CONFIG.DEFAULT_SAFE_WEBHOOK);
+        } catch (e) {}
+      }
+      if (st.instansiConfig && st.instansiConfig.logoUrl && !isTrustedLogoUrl(st.instansiConfig.logoUrl)) {
+        writeAuditLog('UNTRUSTED_LOGO_BLOCKED', 'WARN', 'URL Logo di luar allowlist dikembalikan ke default.');
+        st.instansiConfig.logoUrl = 'https://pertanian.go.id/assets/img/logo.png';
+      }
+    }
+
+    function wrapGlobalFetch() {
+      if (typeof window.fetch !== 'function' || window.fetch.__badakSecWrapped) return;
+      const origFetch = window.fetch.bind(window);
+      const safeFetch = function (input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          const opts = init ? Object.assign({}, init) : {};
+          const method = String(opts.method || 'GET').toUpperCase();
+
+          // Validasi tujuan POST ke Google Apps Script & netralisir Formula Injection
+          if (method === 'POST' && urlStr) {
+            if (!isTrustedWebhookUrl(urlStr)) {
+              writeAuditLog('EXFIL_BLOCKED', 'CRITICAL', 'Permintaan POST ke host tidak dikenal diblokir.');
+              return Promise.reject(new Error('Host webhook tidak diizinkan oleh kebijakan keamanan.'));
+            }
+            if (!sessionProof || sessionProof.role !== 'admin') {
+              writeAuditLog('UNAUTHORIZED_POST_BLOCKED', 'CRITICAL', 'Percobaan POST non-admin diblokir.');
+              return Promise.reject(new Error('Hanya Administrator yang berhak mengirim data ke Google Sheets.'));
+            }
+            if (typeof opts.body === 'string') {
+              try {
+                const payload = JSON.parse(opts.body);
+                if (payload && typeof payload === 'object') {
+                  Object.keys(payload).forEach(function (k) {
+                    if (typeof payload[k] === 'string' && k !== 'nip') {
+                      payload[k] = sanitizeSpreadsheetCell(payload[k]);
+                    }
+                  });
+                  opts.body = JSON.stringify(payload);
+                }
+              } catch (parseErr) {}
+            }
+          }
+          return origFetch(input, opts);
+        } catch (e) {
+          return origFetch(input, init);
+        }
+      };
+      safeFetch.__badakSecWrapped = true;
+      window.fetch = safeFetch;
+    }
+
+    // =========================================================================
+    // 9. PROTEKSI SESI (CSPRNG PROOF, ANTI-TAMPER, IDLE & ABSOLUTE TIMEOUT)
+    // =========================================================================
+    function issueSessionProof(role, userNip) {
+      const now = Date.now();
+      sessionProof = {
+        token: generateCryptoToken(24),
+        role: role,
+        userNip: userNip ? String(userNip).trim() : null,
+        issuedAt: now,
+        lastActivity: now
+      };
+      wasAuthenticated = true;
+      idleBannerShown = false;
+      hideIdleBanner();
+      updatePrintBodyGuard();
+    }
+
+    function finalizeAuthorizedLogin(auth, isSha256Mode) {
+      if (!auth || !auth.isAuthenticated) return;
+      isProcessingLoginSubmit = false;
+      loginIntentUntil = 0;
+      resetLoginAttempts();
+      issueSessionProof(auth.role, auth.userNip);
+
+      if (auth.role === 'user') {
+        isolateUserMemory(auth.userNip);
+        writeAuditLog('LOGIN_USER', 'INFO', 'Login Pegawai ' + maskNip(auth.userNip) + ' (Memori terisolasi).');
+      } else if (isSha256Mode) {
+        writeAuditLog('LOGIN_ADMIN_SHA256', 'INFO', 'Login Administrator terverifikasi SHA-256.');
+      } else {
+        writeAuditLog('LOGIN_ADMIN_LEGACY', 'WARN', 'Login Admin (Disarankan segera aktifkan hash SHA-256).');
+      }
+    }
+
+    function revokeSessionAndLogout(reason, severity, toastMsg) {
+      const wasUser = (sessionProof && sessionProof.role === 'user') ||
+        (KGB.state.authSession && KGB.state.authSession.role === 'user');
+
+      writeAuditLog(reason || 'SESSION_ENDED', severity || 'INFO', toastMsg || 'Sesi diakhiri.');
+      sessionProof = null;
+      wasAuthenticated = false;
+      isProcessingLoginSubmit = false;
+      loginIntentUntil = 0;
+      secModalOpen = false;
+      idleBannerShown = false;
+      hideIdleBanner();
+      renderSecurityModal();
+
+      const st = KGB.state;
+      st.authSession = { isAuthenticated: false, role: null, userNip: null, userName: null };
+      st.loginPassword = '';
+      st.loginError = toastMsg || '';
+      st.selectedNip = '';
+      st.searchQueryPegawai = '';
+      st.isPegawaiDropdownOpen = false;
+      st.previewFromHistory = false;
+      st.userLoadedFromHistory = false;
+      st.userHistoryRecord = null;
+      st.skForm = KGB.createEmptySkForm();
+      st.activeWorkspace = 'generator';
+      st.activeSheet = 'Data_Pegawai';
+
+      if (wasUser) {
+        purgeLocalCache(true);
+        // Segarkan database pegawai di latar belakang agar pengguna berikutnya di PC bersama bisa login
+        if (typeof KGB.pullFromGoogleSheets === 'function' && isTrustedWebhookUrl(st.webhookUrl)) {
+          setTimeout(function () { KGB.pullFromGoogleSheets(st.webhookUrl, true); }, 250);
+        }
+      } else {
+        try { sessionStorage.removeItem('brmp_kgb_history_list'); } catch (e) {}
+      }
+
+      updatePrintBodyGuard();
+      if (window.BADAK_UI) window.BADAK_UI.render();
+      if (toastMsg) {
+        KGB.showToast(toastMsg, severity === 'CRITICAL' ? 'error' : 'success');
+      }
+    }
+
+    function ensureIdleBannerRoot() {
+      let root = document.getElementById('badak-sec-banner-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'badak-sec-banner-root';
+        document.body.appendChild(root);
+      }
+      return root;
+    }
+
+    function showIdleBanner(remainingSec) {
+      const root = ensureIdleBannerRoot();
+      idleBannerShown = true;
+      root.innerHTML =
+        '<div class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-lg w-[92vw] print:hidden">' +
+        '  <div class="bg-amber-950 text-amber-50 border border-amber-500/60 shadow-2xl rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">' +
+        '    <div class="text-xs leading-snug">' +
+        '      <div class="font-bold text-amber-300">Peringatan Keamanan PC Bersama</div>' +
+        '      <div>Sesi akan otomatis keluar dalam <strong id="badak-sec-idle-countdown">' + remainingSec + '</strong> detik karena tidak ada aktivitas.</div>' +
+        '    </div>' +
+        '    <div class="flex items-center gap-2">' +
+        '      <button type="button" id="badak-sec-stay-btn" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer">Lanjutkan Sesi</button>' +
+        '      <button type="button" id="badak-sec-logout-now-btn" class="px-2.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 text-white font-semibold text-xs cursor-pointer">Keluar</button>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      const stayBtn = document.getElementById('badak-sec-stay-btn');
+      if (stayBtn) {
+        stayBtn.onclick = function () {
+          if (sessionProof) sessionProof.lastActivity = Date.now();
+          hideIdleBanner();
+        };
+      }
+      const outBtn = document.getElementById('badak-sec-logout-now-btn');
+      if (outBtn) {
+        outBtn.onclick = function () {
+          revokeSessionAndLogout('LOGOUT_MANUAL_IDLE', 'INFO', 'Sesi diakhiri oleh pengguna.');
+        };
+      }
+    }
+
+    function hideIdleBanner() {
+      const root = document.getElementById('badak-sec-banner-root');
+      if (root) root.innerHTML = '';
+      idleBannerShown = false;
+    }
+
+    function recordUserActivity() {
+      if (!sessionProof) return;
+      const now = Date.now();
+      if (now - lastActivityPingAt < 1000) return;
+      lastActivityPingAt = now;
+      sessionProof.lastActivity = now;
+      if (idleBannerShown) hideIdleBanner();
+    }
+
+    ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(function (evName) {
+      document.addEventListener(evName, recordUserActivity, { passive: true, capture: true });
+    });
+
+    function verifySessionIntegrity() {
+      const auth = KGB.state.authSession;
+
+      // Kasus 1: Tidak ada sesi aktif
+      if (!auth || !auth.isAuthenticated) {
+        wasAuthenticated = false;
+        if (sessionProof !== null) {
+          sessionProof = null;
+          hideIdleBanner();
+          updatePrintBodyGuard();
+        }
+        return true;
+      }
+
+      // Tangkap transisi login sah yang datang dari interaksi form/tombol login
+      if (!wasAuthenticated && !sessionProof && (isProcessingLoginSubmit || Date.now() <= loginIntentUntil)) {
+        finalizeAuthorizedLogin(auth, false);
+        return true;
+      }
+
+      if (isProcessingLoginSubmit) return true;
+
+      // Kasus 2: authSession aktif tanpa proof sah atau role/NIP dimanipulasi via DevTools
+      if (
+        !sessionProof ||
+        !sessionProof.token ||
+        auth.role !== sessionProof.role ||
+        String(auth.userNip || '').trim() !== String(sessionProof.userNip || '').trim()
+      ) {
+        revokeSessionAndLogout(
+          'TAMPER_DETECTED',
+          'CRITICAL',
+          'Anomali integritas sesi terdeteksi! Sesi otomatis dicabut demi keamanan.'
+        );
+        return false;
+      }
+
+      // Kasus 3: Pemeriksaan batas sesi absolut (4 jam) dan idle timeout (15 menit)
+      const now = Date.now();
+      if (now - sessionProof.issuedAt >= SECURITY_CONFIG.ABSOLUTE_SESSION_MS) {
+        revokeSessionAndLogout(
+          'SESSION_ABSOLUTE_EXPIRED',
+          'INFO',
+          'Batas waktu sesi maksimal (4 jam) tercapai. Silakan login kembali.'
+        );
+        return false;
+      }
+
+      const idleMs = now - sessionProof.lastActivity;
+      if (idleMs >= SECURITY_CONFIG.IDLE_TIMEOUT_MS) {
+        revokeSessionAndLogout(
+          'SESSION_IDLE_TIMEOUT',
+          'INFO',
+          'Sesi berakhir otomatis setelah 15 menit tidak aktif demi keamanan PC bersama.'
+        );
+        return false;
+      }
+
+      const remainingBeforeIdle = SECURITY_CONFIG.IDLE_TIMEOUT_MS - idleMs;
+      if (remainingBeforeIdle <= SECURITY_CONFIG.IDLE_WARN_MS) {
+        const remSec = Math.max(1, Math.ceil(remainingBeforeIdle / 1000));
+        if (!idleBannerShown) {
+          showIdleBanner(remSec);
+        } else {
+          const cd = document.getElementById('badak-sec-idle-countdown');
+          if (cd) cd.textContent = String(remSec);
+        }
+      } else if (idleBannerShown) {
+        hideIdleBanner();
+      }
+
+      return true;
+    }
+
+    // =========================================================================
+    // 10. PROTEKSI CETAK, WATERMARK PEGAWAI & READ-ONLY FIELDSET GUARD
+    // =========================================================================
+    function ensurePrintBlockedOverlay() {
+      if (document.getElementById('badak-sec-print-blocked-msg')) return;
+      const div = document.createElement('div');
+      div.id = 'badak-sec-print-blocked-msg';
+      div.innerHTML =
+        '<div>' +
+        '  <h2 style="font-size:16pt;font-weight:bold;margin-bottom:8px;">Pencetakan Dokumen Dibatasi</h2>' +
+        '  <p>Naskah dinas SK KGB hanya dapat dicetak melalui akun <strong>Administrator SDMA BRMP Banten</strong>.</p>' +
+        '  <p style="font-size:10pt;color:#475569;margin-top:8px;">Mode Pegawai (User) hanya diperuntukkan untuk pratinjau layar.</p>' +
+        '</div>';
+      document.body.appendChild(div);
+    }
+
+    function updatePrintBodyGuard() {
+      ensurePrintBlockedOverlay();
+      const isAuthorizedAdmin = Boolean(sessionProof && sessionProof.role === 'admin');
+      if (isAuthorizedAdmin) {
+        document.body.classList.remove('badak-sec-no-print');
+      } else {
+        document.body.classList.add('badak-sec-no-print');
+      }
+    }
+
+    function wrapPrintHandler() {
+      if (!DOC || typeof DOC.handlePrintSK !== 'function' || DOC.handlePrintSK.__badakSecWrapped) return;
+      const origPrint = DOC.handlePrintSK;
+      const guardedPrint = function () {
+        if (!sessionProof || sessionProof.role !== 'admin') {
+          writeAuditLog('PRINT_BLOCKED', 'WARN', 'Percobaan cetak SK pada mode non-admin diblokir.');
+          KGB.showToast('Pencetakan SK KGB hanya diizinkan untuk akun Administrator.', 'error');
+          return;
+        }
+        writeAuditLog('PRINT_SK', 'INFO', 'Cetak SK KGB a.n. ' + (KGB.state.skForm.nama || '-') + ' (' + maskNip(KGB.state.skForm.nip) + ').');
+        return origPrint.apply(DOC, arguments);
+      };
+      guardedPrint.__badakSecWrapped = true;
+      DOC.handlePrintSK = guardedPrint;
+    }
+
+    function applyUserWatermark() {
+      const el = document.getElementById('sk-printable-area');
+      if (!el) return;
+      const existing = el.querySelector('.badak-sec-wm-layer');
+
+      if (!sessionProof || sessionProof.role !== 'user') {
+        el.classList.remove('badak-sec-watermarked');
+        if (existing) existing.remove();
+        return;
+      }
+
+      el.classList.add('badak-sec-watermarked');
+      if (existing) return;
+
+      const labelText =
+        'PRATINJAU PEGAWAI \u2022 NIP ' + maskNip(sessionProof.userNip) + ' \u2022 BUKAN DOKUMEN CETAK RESMI';
+      const wmLayer = document.createElement('div');
+      wmLayer.className = 'badak-sec-wm-layer';
+      wmLayer.setAttribute('aria-hidden', 'true');
+
+      let rowsHtml = '';
+      for (let i = 0; i < 9; i++) {
+        rowsHtml += '<div class="badak-sec-wm-row">' + U.escHtml(labelText) + ' &nbsp;&nbsp;&nbsp; ' + U.escHtml(labelText) + '</div>';
+      }
+      wmLayer.innerHTML = rowsHtml;
+      el.appendChild(wmLayer);
+    }
+
+    function attachUserFieldsetGuard() {
+      if (fieldsetObserver) {
+        try { fieldsetObserver.disconnect(); } catch (e) {}
+        fieldsetObserver = null;
+      }
+      if (!sessionProof || sessionProof.role !== 'user') return;
+
+      const enforceDisabled = function () {
+        if (!sessionProof || sessionProof.role !== 'user') return;
+        document.querySelectorAll('#badak-app fieldset').forEach(function (fs) {
+          if (!fs.disabled) {
+            fs.disabled = true;
+            writeAuditLog('FIELDSET_TAMPER_REVERTED', 'CRITICAL', 'Percobaan mengaktifkan form read-only Pegawai digagalkan.');
+          }
+        });
+      };
+
+      enforceDisabled();
+      const appRoot = document.getElementById('badak-app');
+      if (appRoot && typeof MutationObserver !== 'undefined') {
+        fieldsetObserver = new MutationObserver(function () {
+          enforceDisabled();
+        });
+        fieldsetObserver.observe(appRoot, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['disabled']
+        });
+      }
+    }
+
+    // =========================================================================
+    // 11. DETERRENCE NON-ADMIN & PENINGKATAN KEAMANAN LAYAR LOGIN
+    // =========================================================================
+    document.addEventListener('keydown', function (e) {
+      const isAdmin = Boolean(sessionProof && sessionProof.role === 'admin');
+      const key = String(e.key || '').toLowerCase();
+
+      // Selalu blokir Ctrl+P / Cmd+P untuk non-admin
+      if (!isAdmin && (e.ctrlKey || e.metaKey) && key === 'p') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        writeAuditLog('SHORTCUT_PRINT_BLOCKED', 'WARN', 'Shortcut cetak (Ctrl+P) diblokir pada mode non-admin.');
+        KGB.showToast('Pencetakan dokumen dibatasi khusus untuk Administrator.', 'error');
+        return;
+      }
+
+      // Deterrence tambahan untuk mode non-admin (bisa diatur dari Pusat Keamanan Admin)
+      if (!isAdmin && prefs.deterrenceEnabled) {
+        const isDevShortcut =
+          e.key === 'F12' ||
+          ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'i' || key === 'j' || key === 'c')) ||
+          ((e.ctrlKey || e.metaKey) && (key === 'u' || key === 's'));
+        if (isDevShortcut) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      }
+    }, true);
+
+    document.addEventListener('contextmenu', function (e) {
+      const isAdmin = Boolean(sessionProof && sessionProof.role === 'admin');
+      if (!isAdmin && prefs.deterrenceEnabled && e.target && typeof e.target.closest === 'function') {
+        if (e.target.closest('#sk-printable-area')) {
+          e.preventDefault();
+        }
+      }
+    }, true);
+
+    function enhanceLoginScreenSecurity() {
+      const inp = document.getElementById('badak-login-input');
+      if (inp) {
+        inp.setAttribute('autocomplete', 'off');
+        inp.setAttribute('spellcheck', 'false');
+      }
+      const remMs = getRemainingLockMs();
+      const form = document.getElementById('badak-login-form');
+      if (!form) return;
+
+      let notice = document.getElementById('badak-sec-lockout-banner');
+      if (remMs > 0) {
+        const secs = Math.ceil(remMs / 1000);
+        const mins = Math.floor(secs / 60);
+        const remSec = secs % 60;
+        const msg =
+          'Akses login dikunci sementara demi keamanan. Coba lagi dalam ' +
+          (mins > 0 ? mins + ' menit ' : '') + remSec + ' detik.';
+        if (!notice) {
+          notice = document.createElement('div');
+          notice.id = 'badak-sec-lockout-banner';
+          notice.className = 'p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold';
+          form.insertBefore(notice, form.firstChild);
+        }
+        notice.textContent = msg;
+      } else if (notice) {
+        notice.remove();
+      }
+    }
+
+    // =========================================================================
+    // 12. INTERCEPTOR FASE CAPTURE (LOGIN, LOGOUT, SIMPAN SK, EXPORT AMAN)
+    // =========================================================================
+    function markLoginUiIntent() {
+      if (!wasAuthenticated) {
+        loginIntentUntil = Date.now() + 5000;
+      }
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (wasAuthenticated) return;
+      if (e.key === 'Enter' && e.target && typeof e.target.closest === 'function' && e.target.closest('#badak-app')) {
+        markLoginUiIntent();
+      }
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      const target = e.target;
+      if (!target || typeof target.closest !== 'function') return;
+
+      // 1. Niat klik tombol Masuk di layar login
+      if (!wasAuthenticated) {
+        const loginBtn = target.closest('#badak-app button[type="submit"], #badak-login-form button');
+        if (loginBtn && loginBtn.id !== 'badak-toggle-pass' && loginBtn.id !== 'badak-login-sync') {
+          markLoginUiIntent();
+        }
+      }
+
+      // 2. Interceptor Tombol Logout (#btn-logout) — bersihkan sesi & cache PC bersama
+      const logoutBtn = target.closest('#btn-logout');
+      if (logoutBtn) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        revokeSessionAndLogout('LOGOUT_MANUAL', 'INFO', 'Anda berhasil keluar dari aplikasi.');
+        return;
+      }
+
+      // 3. Interceptor Simpan SK ke History (#btn-save-history) — validasi pra-simpan & anti double-submit
+      const saveBtn = target.closest('#btn-save-history');
+      if (saveBtn) {
+        if (!sessionProof || sessionProof.role !== 'admin') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          writeAuditLog('UNAUTHORIZED_SAVE', 'CRITICAL', 'Percobaan simpan SK tanpa hak Admin diblokir.');
+          KGB.showToast('Hanya Administrator yang dapat menyimpan SK KGB.', 'error');
+          return;
+        }
+        const now = Date.now();
+        if (now - lastSaveAttemptAt < SECURITY_CONFIG.SAVE_COOLDOWN_MS) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('Mohon tunggu sebentar, penyimpanan sedang diproses.', 'error');
+          return;
+        }
+        const f = KGB.state.skForm;
+        if (!f.nomorSk || String(f.nomorSk).indexOf('****') !== -1) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('Harap ganti tanda placeholder "****" pada Nomor SK KGB sebelum menyimpan.', 'error');
+          return;
+        }
+        const cleanNip = String(f.nip || '').replace(/\s+/g, '');
+        if (!/^\d{18}$/.test(cleanNip)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('NIP / NIPPPK harus terdiri dari tepat 18 digit angka.', 'error');
+          return;
+        }
+        if (Number(f.gajiBaru) <= 0 || Number(f.gajiBaru) < Number(f.gajiLama)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          KGB.showToast('Gaji Pokok Baru tidak valid atau lebih kecil dari Gaji Pokok Lama.', 'error');
+          return;
+        }
+        lastSaveAttemptAt = now;
+        writeAuditLog('SAVE_SK_KGB', 'INFO', 'Simpan SK ' + f.nomorSk + ' (' + maskNip(cleanNip) + ').');
+        return;
+      }
+
+      // 4. Interceptor Export CSV / Excel ([data-export-sheet]) — Anti Formula Injection
+      const exportBtn = target.closest('[data-export-sheet]');
+      if (exportBtn) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!sessionProof || sessionProof.role !== 'admin') {
+          writeAuditLog('UNAUTHORIZED_EXPORT', 'CRITICAL', 'Percobaan ekspor data non-admin diblokir.');
+          KGB.showToast('Ekspor data hanya diizinkan untuk Administrator.', 'error');
+          return;
+        }
+        const fmt = exportBtn.getAttribute('data-export-sheet') || 'csv';
+        safeExportActiveSheet(KGB.state.activeSheet, fmt);
+        return;
+      }
+    }, true);
+
+    // Interceptor Form Login (Brute-Force, Sanitasi, Mode Hash SHA-256)
+    document.addEventListener('submit', function (e) {
+      const form = e.target;
+      if (!form) return;
+      const isLoginForm =
+        form.id === 'badak-login-form' ||
+        (!wasAuthenticated && typeof form.closest === 'function' && Boolean(form.closest('#badak-app')));
+      if (!isLoginForm) return;
+
+      const st = KGB.state;
+      const remMs = getRemainingLockMs();
+      if (remMs > 0) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const secs = Math.ceil(remMs / 1000);
+        const mins = Math.floor(secs / 60);
+        const remSec = secs % 60;
+        st.loginError =
+          'Akses login dikunci sementara demi keamanan. Coba lagi dalam ' +
+          (mins > 0 ? mins + ' menit ' : '') + remSec + ' detik.';
+        if (window.BADAK_UI) window.BADAK_UI.render();
+        return;
+      }
+
+      // Ambil kredensial dari state atau langsung dari input DOM (mendukung autofill browser)
+      const domInp = form.querySelector('#badak-login-input, input[type="password"], input[type="text"]');
+      const rawInput = String(st.loginPassword || (domInp ? domInp.value : '') || '').trim();
+      if (!rawInput) return;
+
+      if (!st.loginPassword && domInp && domInp.value) {
+        st.loginPassword = domInp.value;
+      }
+
+      // Validasi panjang & blokir karakter kontrol
+      if (rawInput.length > 64 || /[\x00-\x1F\x7F]/.test(rawInput)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        st.loginError = 'Format kredensial tidak valid.';
+        recordFailedLoginAttempt('Karakter ilegal atau terlalu panjang');
+        if (window.BADAK_UI) window.BADAK_UI.render();
+        return;
+      }
+
+      markLoginUiIntent();
+
+      // Mode SHA-256 Aktif (menggantikan pengecekan password plaintext)
+      if (isValidSha256Hex(SECURITY_CONFIG.ADMIN_PASSWORD_SHA256)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        isProcessingLoginSubmit = true;
+        sha256Hex(SECURITY_CONFIG.APP_SALT + ':' + rawInput).then(function (computedHash) {
+          const isAdminMatch = timingSafeEqual(
+            computedHash.toLowerCase(),
+            SECURITY_CONFIG.ADMIN_PASSWORD_SHA256.toLowerCase()
+          );
+
+          if (isAdminMatch) {
+            st.authSession = { isAuthenticated: true, role: 'admin', userNip: null, userName: 'Administrator' };
+            st.loginPassword = '';
+            st.loginError = '';
+            st.selectedNip = '';
+            st.searchQueryPegawai = '';
+            st.isPegawaiDropdownOpen = false;
+            st.userLoadedFromHistory = false;
+            st.userHistoryRecord = null;
+            st.previewFromHistory = false;
+            st.skForm = KGB.createEmptySkForm();
+            finalizeAuthorizedLogin(st.authSession, true);
+            if (window.BADAK_UI) window.BADAK_UI.render();
+            KGB.showToast('Login berhasil sebagai Administrator (Mode SHA-256 Terproteksi).');
+            return;
+          }
+
+          const normNip = rawInput.replace(/\s+/g, '');
+          const matched = (st.pegawaiList || []).find(function (emp) {
+            return String(emp.nip || '').replace(/\s+/g, '') === normNip;
+          });
+          if (matched) {
+            st.authSession = { isAuthenticated: true, role: 'user', userNip: matched.nip, userName: matched.nama };
+            st.loginPassword = '';
+            st.loginError = '';
+            KGB.applyUserModeData(matched);
+            finalizeAuthorizedLogin(st.authSession, true);
+            if (window.BADAK_UI) window.BADAK_UI.render();
+            KGB.showToast('Selamat datang, ' + matched.nama + '! (Mode Pratinjau Aman)');
+            return;
+          }
+
+          const jitter = 350 + Math.floor(Math.random() * 250);
+          setTimeout(function () {
+            isProcessingLoginSubmit = false;
+            loginIntentUntil = 0;
+            const res = recordFailedLoginAttempt('Kredensial tidak valid');
+            st.loginError = res.locked
+              ? 'Terlalu banyak percobaan gagal. Akses login dikunci selama ' + Math.round(res.remainingMs / 60000) + ' menit.'
+              : 'Kredensial tidak valid. Periksa kembali password atau NIP Anda (' + res.attemptsLeft + ' percobaan tersisa).';
+            if (window.BADAK_UI) window.BADAK_UI.render();
+          }, jitter);
+        });
+        return;
+      }
+
+      // Mode Kompatibilitas Awal (ADMIN_PASSWORD_SHA256 belum diisi)
+      isProcessingLoginSubmit = true;
+      setTimeout(function () {
+        if (st.authSession && st.authSession.isAuthenticated) {
+          if (!sessionProof) {
+            finalizeAuthorizedLogin(st.authSession, false);
+            applyUserWatermark();
+            attachUserFieldsetGuard();
+            injectAdminSecurityButton();
+          }
+          isProcessingLoginSubmit = false;
+          return;
+        }
+        isProcessingLoginSubmit = false;
+        loginIntentUntil = 0;
+        const res = recordFailedLoginAttempt('Kredensial tidak cocok');
+        st.loginError = res.locked
+          ? 'Terlalu banyak percobaan gagal. Akses login dikunci selama ' + Math.round(res.remainingMs / 60000) + ' menit.'
+          : 'Kredensial tidak valid. Periksa kembali password atau NIP Anda (' + res.attemptsLeft + ' percobaan tersisa).';
+        if (window.BADAK_UI) window.BADAK_UI.render();
+      }, 120);
+    }, true);
+
+    // =========================================================================
+    // 13. EKSPOR CSV / EXCEL AMAN (ANTI FORMULA INJECTION CWE-1236)
+    // =========================================================================
+    function safeExportActiveSheet(sheetName, format) {
+      const st = KGB.state;
+      let headers = [];
+      let rows = [];
+
+      if (sheetName === 'Data_Pegawai') {
+        headers = [
+          'NIP', 'Nama Lengkap', 'Jenis Pegawai', 'Tempat/Tgl Lahir', 'Pangkat', 'Golongan',
+          'Jabatan', 'Unit Kerja', 'MKG Tahun', 'MKG Bulan', 'Gaji Pokok Lama',
+          'No SK Terakhir', 'Tgl SK Terakhir', 'TMT KGB Terakhir', 'Pejabat SK Lama', 'Karpeg'
+        ];
+        rows = (st.pegawaiList || []).map(function (p) {
+          return [
+            "'" + String(p.nip || '').replace(/^'/, ''),
+            sanitizeSpreadsheetCell(p.nama),
+            sanitizeSpreadsheetCell(p.jenisPegawai || 'PNS'),
+            sanitizeSpreadsheetCell(p.ttl),
+            sanitizeSpreadsheetCell(p.pangkat),
+            sanitizeSpreadsheetCell(p.golongan),
+            sanitizeSpreadsheetCell(p.jabatan),
+            sanitizeSpreadsheetCell(p.unitKerja),
+            Number(p.mkgTahun) || 0,
+            Number(p.mkgBulan) || 0,
+            Number(p.gajiLama) || 0,
+            sanitizeSpreadsheetCell(p.noSkLama),
+            sanitizeSpreadsheetCell(p.tglSkLama),
+            sanitizeSpreadsheetCell(p.tmtKgbLama),
+            sanitizeSpreadsheetCell(p.pejabatSkLama),
+            sanitizeSpreadsheetCell(p.karpeg || '-')
+          ];
+        });
+      } else if (sheetName === 'History') {
+        headers = [
+          'Timestamp', 'Nomor SK KGB', 'Tanggal SK', 'NIP', 'Nama Pegawai', 'Jenis Pegawai',
+          'Pangkat', 'Golongan', 'Jabatan', 'Unit Kerja', 'Gaji Pokok Lama',
+          'Gaji Pokok Baru', 'Terbilang Gaji Baru', 'MKG Baru (Tahun)', 'MKG Baru (Bulan)',
+          'TMT KGB Baru', 'TMT KGB Berikutnya', 'Pejabat Penandatangan',
+          'Pejabat SK Lama', 'No SK Lama', 'Tgl SK Lama', 'TMT Gaji Lama',
+          'MKG Lama (Tahun)', 'MKG Lama (Bulan)', 'Karpeg'
+        ];
+        rows = (st.historyList || []).map(function (h) {
+          return [
+            sanitizeSpreadsheetCell(h.timestamp),
+            sanitizeSpreadsheetCell(h.nomorSk),
+            sanitizeSpreadsheetCell(h.tanggalSk),
+            "'" + String(h.nip || '').replace(/^'/, ''),
+            sanitizeSpreadsheetCell(h.nama),
+            sanitizeSpreadsheetCell(h.jenisPegawai || 'PNS'),
+            sanitizeSpreadsheetCell(h.pangkat),
+            sanitizeSpreadsheetCell(h.golongan),
+            sanitizeSpreadsheetCell(h.jabatan),
+            sanitizeSpreadsheetCell(h.unitKerja),
+            Number(h.gajiLama) || 0,
+            Number(h.gajiBaru) || 0,
+            sanitizeSpreadsheetCell(h.terbilangBaru),
+            Number(h.mkgBaruTahun) || 0,
+            Number(h.mkgBaruBulan) || 0,
+            sanitizeSpreadsheetCell(h.tmtKgbBaru),
+            sanitizeSpreadsheetCell(h.tmtKgbBerikutnya),
+            sanitizeSpreadsheetCell(h.pejabatNama),
+            sanitizeSpreadsheetCell(h.pejabatSkLama || ''),
+            sanitizeSpreadsheetCell(h.noSkLama || ''),
+            sanitizeSpreadsheetCell(h.tglSkLama || ''),
+            sanitizeSpreadsheetCell(h.tmtKgbLama || ''),
+            h.mkgLamaTahun !== undefined ? Number(h.mkgLamaTahun) || 0 : 0,
+            h.mkgLamaBulan !== undefined ? Number(h.mkgLamaBulan) || 0 : 0,
+            sanitizeSpreadsheetCell(h.karpeg || '')
+          ];
+        });
+      } else {
+        return;
+      }
+
+      const dateTag = new Date().toISOString().slice(0, 10);
+      if (format === 'xls') {
+        const tableHtml =
+          '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">' +
+          '<head><meta charset="UTF-8"></head><body><table border="1"><thead><tr>' +
+          headers.map(function (h) {
+            return '<th style="background:#1e3a8a;color:#ffffff;font-weight:bold;padding:6px;">' + U.escHtml(h) + '</th>';
+          }).join('') +
+          '</tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr>' + r.map(function (c) { return '<td style="padding:4px;">' + U.escHtml(c) + '</td>'; }).join('') + '</tr>';
+          }).join('') +
+          '</tbody></table></body></html>';
+        const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = sheetName + '_KGB_BRMP_Banten_' + dateTag + '.xls';
+        a.click();
+        URL.revokeObjectURL(url);
+        writeAuditLog('EXPORT_XLS_SAFE', 'INFO', 'Export Excel aman Sheet ' + sheetName + ' (' + rows.length + ' baris).');
+        KGB.showToast('Sheet ' + sheetName + ' diunduh aman (.xls, anti formula injection).');
+      } else {
+        const escCsv = function (val) {
+          return '"' + String(val === null || val === undefined ? '' : val).replace(/"/g, '""') + '"';
+        };
+        const csvContent =
+          '\uFEFF' +
+          [headers.map(escCsv).join(',')].concat(rows.map(function (r) { return r.map(escCsv).join(','); })).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = sheetName + '_KGB_BRMP_Banten_' + dateTag + '.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        writeAuditLog('EXPORT_CSV_SAFE', 'INFO', 'Export CSV aman Sheet ' + sheetName + ' (' + rows.length + ' baris).');
+        KGB.showToast('Sheet ' + sheetName + ' diunduh aman (.csv, anti formula injection).');
+      }
+    }
+
+    // =========================================================================
+    // 14. UTILITAS CLIPBOARD AMAN IFRAME (GOOGLE SITES)
+    // =========================================================================
+    function copyTextSafe(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = String(text || '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      KGB.showToast(successMsg || 'Berhasil disalin ke clipboard.');
+    }
+
+    // =========================================================================
+    // 15. PUSAT KEAMANAN SIBER (KHUSUS ADMIN) — TOMBOL HEADER & MODAL
+    // =========================================================================
+    function ensureSecurityModalRoot() {
+      let root = document.getElementById('badak-sec-modal-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'badak-sec-modal-root';
+        document.body.appendChild(root);
+      }
+      return root;
+    }
+
+    function injectAdminSecurityButton() {
+      const existing = document.getElementById('btn-badak-security-center');
+      if (!sessionProof || sessionProof.role !== 'admin') {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+
+      const logoutBtn = document.getElementById('btn-logout');
+      if (!logoutBtn || !logoutBtn.parentElement) return;
+
+      const isShaActive = isValidSha256Hex(SECURITY_CONFIG.ADMIN_PASSWORD_SHA256);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btn-badak-security-center';
+      btn.className =
+        'px-3 py-2 rounded-xl border text-xs font-bold shadow cursor-pointer flex items-center gap-1.5 transition ' +
+        (isShaActive
+          ? 'bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border-emerald-500/60'
+          : 'bg-amber-950/80 hover:bg-amber-900 text-amber-200 border-amber-500/60');
+      btn.innerHTML =
+        '<svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' +
+        '<span>Keamanan</span>';
+      btn.onclick = function () {
+        secModalOpen = true;
+        pendingCachePurgeConfirm = false;
+        pendingAuditClearConfirm = false;
+        renderSecurityModal();
+      };
+
+      const roleWrap = logoutBtn.parentElement;
+      if (roleWrap.parentElement) {
+        roleWrap.parentElement.insertBefore(btn, roleWrap);
+      }
+    }
+
+    function renderSecurityModal() {
+      const root = ensureSecurityModalRoot();
+      if (!secModalOpen || !sessionProof || sessionProof.role !== 'admin') {
+        root.innerHTML = '';
+        return;
+      }
+
+      const isShaActive = isValidSha256Hex(SECURITY_CONFIG.ADMIN_PASSWORD_SHA256);
+      const logs = loadAuditLogs();
+
+      let tabBodyHtml = '';
+
+      if (secModalTab === 'status') {
+        const items = [
+          {
+            title: 'Autentikasi Admin SHA-256 + Salt',
+            ok: isShaActive,
+            desc: isShaActive
+              ? 'Aktif (Verifikasi constant-time SHA-256 berjalan).'
+              : 'Belum aktif! Buka tab "Hash Admin (SHA-256)" untuk menonaktifkan password plaintext lama.'
+          },
+          {
+            title: 'Anti-Tamper Sesi (CSPRNG Proof) & Auto-Logout',
+            ok: true,
+            desc: 'Aktif — Idle timeout 15 menit, batas sesi 4 jam, deteksi manipulasi role/NIP via DevTools.'
+          },
+          {
+            title: 'Proteksi Integritas Tabel Gaji (PP 5/2024 & Perpres 11/2024)',
+            ok: true,
+            desc: 'Aktif — Seluruh objek tabel regulasi dibekukan (Object.freeze).'
+          },
+          {
+            title: 'Anti Formula Injection (CSV / Excel / Google Sheets)',
+            ok: true,
+            desc: 'Aktif — Sel teks berbahaya (=, +, @, -) dinetralisir otomatis saat ekspor maupun POST.'
+          },
+          {
+            title: 'Allowlist Domain Webhook & Logo + Isolasi Memori Pegawai',
+            ok: true,
+            desc: 'Aktif — Hanya mengizinkan script.google.com & membatasi RAM Pegawai ke NIP miliknya.'
+          },
+          {
+            title: 'Watermark Pratinjau & Blokir Cetak Mode Pegawai',
+            ok: true,
+            desc: 'Aktif — Mode Pegawai diberi watermark diagonal, read-only observer, dan blokir Ctrl+P.'
+          }
+        ];
+
+        const statusCards = items
+          .map(function (it) {
+            return (
+              '<div class="p-3 rounded-xl border ' + (it.ok ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50 border-amber-300') + ' flex items-start gap-2.5">' +
+              '  <span class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0 ' +
+                   (it.ok ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950') + '">' + (it.ok ? '&#10003;' : '!') + '</span>' +
+              '  <div><div class="font-bold text-slate-900">' + U.escHtml(it.title) + '</div><div class="text-slate-600 mt-0.5">' + U.escHtml(it.desc) + '</div></div>' +
+              '</div>'
+            );
+          })
+          .join('');
+
+        const cacheActionHtml = pendingCachePurgeConfirm
+          ? '<div class="flex flex-wrap items-center gap-2">' +
+            '  <span class="text-red-700 font-bold">Yakin hapus seluruh cache History &amp; Karpeg di browser ini?</span>' +
+            '  <button type="button" id="sec-confirm-purge" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">Ya, Hapus Sekarang</button>' +
+            '  <button type="button" id="sec-cancel-purge" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold cursor-pointer">Batal</button>' +
+            '</div>'
+          : '<button type="button" id="sec-ask-purge" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border border-red-300 font-bold cursor-pointer">Hapus Cache Lokal Browser (PC Bersama)</button>';
+
+        tabBodyHtml =
+          '<div class="space-y-3">' +
+          '  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' + statusCards + '</div>' +
+          '  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">' +
+          '    <div>' +
+          '      <div class="font-bold text-slate-800">Mode Deterrence Non-Admin (Anti-Inspect &amp; Klik Kanan SK)</div>' +
+          '      <div class="text-slate-500">Menghambat shortcut F12 / View Source &amp; klik kanan dokumen pada mode Pegawai.</div>' +
+          '    </div>' +
+          '    <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-800">' +
+          '      <input type="checkbox" id="sec-toggle-deterrence" ' + (prefs.deterrenceEnabled ? 'checked' : '') + ' class="w-4 h-4 rounded" />' +
+          '      <span>' + (prefs.deterrenceEnabled ? 'Aktif' : 'Nonaktif') + '</span>' +
+          '    </label>' +
+          '  </div>' +
+          '  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">' +
+          '    <div>' +
+          '      <div class="font-bold text-slate-800">Pembersihan Data Lokal (UU PDP / PC Bersama)</div>' +
+          '      <div class="text-slate-500">Menghapus salinan History, Karpeg, dan IndexedDB di browser ini tanpa menghapus Google Sheets.</div>' +
+          '    </div>' +
+               cacheActionHtml +
+          '  </div>' +
+          '</div>';
+      } else if (secModalTab === 'hash') {
+        const strengthBadge = generatedStrengthInfo
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ' + generatedStrengthInfo.color + '">Kekuatan: ' + U.escHtml(generatedStrengthInfo.label) + '</span>'
+          : '';
+        tabBodyHtml =
+          '<div class="space-y-4">' +
+          '  <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 leading-relaxed">' +
+          '    <strong>Langkah Menutup Temuan [KRITIS-01]:</strong><br />' +
+          '    1) Ketik password Admin baru yang kuat (minimal 12 karakter kombinasi huruf besar, kecil, angka, simbol).<br />' +
+          '    2) Klik <strong>Generate Hash SHA-256</strong>, lalu salin hasilnya.<br />' +
+          '    3) Tempel ke <code class="font-bold">SECURITY_CONFIG.ADMIN_PASSWORD_SHA256</code> di modul keamanan ini, lalu hapus pengecekan password plaintext lama pada <code>index.html</code>.' +
+          '  </div>' +
+          '  <div class="space-y-2">' +
+          '    <div class="flex items-center justify-between">' +
+          '      <label class="font-bold text-slate-800">Password Admin Baru:</label>' +
+                 strengthBadge +
+          '    </div>' +
+          '    <div class="flex flex-col sm:flex-row gap-2">' +
+          '      <input type="password" id="sec-new-admin-pass" autocomplete="new-password" placeholder="Masukkan password Admin baru yang kuat..." class="flex-1 px-3.5 py-2.5 border border-slate-300 rounded-xl font-medium" />' +
+          '      <button type="button" id="sec-btn-gen-hash" class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold cursor-pointer">Generate Hash SHA-256</button>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="p-3.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] space-y-2">' +
+          '    <div class="flex items-center justify-between text-slate-400 font-sans">' +
+          '      <span>Salt Aplikasi: <code class="text-amber-300">' + U.escHtml(SECURITY_CONFIG.APP_SALT) + '</code></span>' +
+                 (generatedHashPreview
+                   ? '<button type="button" id="sec-btn-copy-hash" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer">Salin Hash SHA-256</button>'
+                   : '') +
+          '    </div>' +
+          '    <div class="break-all p-2.5 rounded-lg bg-slate-950 border border-slate-800">' +
+                 (generatedHashPreview ? U.escHtml(generatedHashPreview) : 'Belum ada hash dibuat. Masukkan password di atas lalu klik Generate.') +
+          '    </div>' +
+          '  </div>' +
+          '</div>';
+      } else if (secModalTab === 'audit') {
+        const rowsHtml = logs.length === 0
+          ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada catatan aktivitas keamanan.</td></tr>'
+          : logs.map(function (l) {
+              const sevCls = l.severity === 'CRITICAL'
+                ? 'bg-red-100 text-red-800 border-red-300'
+                : l.severity === 'WARN'
+                ? 'bg-amber-100 text-amber-800 border-amber-300'
+                : 'bg-slate-100 text-slate-700 border-slate-300';
+              return (
+                '<tr class="hover:bg-slate-50">' +
+                '  <td class="py-2 px-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">' + U.escHtml(l.ts) + '</td>' +
+                '  <td class="py-2 px-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + sevCls + '">' + U.escHtml(l.severity) + '</span></td>' +
+                '  <td class="py-2 px-2.5 font-mono font-bold text-slate-800">' + U.escHtml(l.event) + '</td>' +
+                '  <td class="py-2 px-2.5 font-mono text-[11px] text-slate-600">' + U.escHtml(l.actor) + '</td>' +
+                '  <td class="py-2 px-2.5 text-slate-700">' + U.escHtml(l.detail) + '</td>' +
+                '</tr>'
+              );
+            }).join('');
+
+        const clearAuditCtrl = pendingAuditClearConfirm
+          ? '<button type="button" id="sec-confirm-clear-audit" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">Ya, Bersihkan Log</button>' +
+            '<button type="button" id="sec-cancel-clear-audit" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold cursor-pointer">Batal</button>'
+          : '<button type="button" id="sec-ask-clear-audit" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold cursor-pointer">Bersihkan Log</button>';
+
+        tabBodyHtml =
+          '<div class="space-y-3">' +
+          '  <div class="flex flex-wrap items-center justify-between gap-2">' +
+          '    <span class="text-slate-600">Menampilkan <strong>' + logs.length + '</strong> event terakhir (maks. ' + SECURITY_CONFIG.MAX_AUDIT_LOGS + ', NIP tersamarkan).</span>' +
+          '    <div class="flex items-center gap-2">' +
+          '      <button type="button" id="sec-btn-export-audit" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer">Export CSV Aman</button>' +
+                 clearAuditCtrl +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="max-h-72 overflow-y-auto border border-slate-200 rounded-xl">' +
+          '    <table class="w-full border-collapse text-xs"><thead><tr class="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">' +
+          '      <th class="py-2 px-2.5">Waktu</th><th class="py-2 px-2.5">Level</th><th class="py-2 px-2.5">Event</th><th class="py-2 px-2.5">Aktor</th><th class="py-2 px-2.5">Detail</th>' +
+          '    </tr></thead><tbody class="divide-y divide-slate-100">' + rowsHtml + '</tbody></table>' +
+          '  </div>' +
+          '</div>';
+      } else {
+        tabBodyHtml =
+          '<div class="space-y-3">' +
+          '  <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">' +
+          '    <strong>Hardening Backend Google Apps Script (Menutup [KRITIS-02] / UU PDP):</strong><br />' +
+          '    Template ini menutup akses dump anonim <code>doGet()</code>, menambahkan autentikasi token HMAC bertanda tangan, <code>LockService</code>, sanitasi anti formula injection, serta sheet <code>Audit_Log</code>.' +
+          '  </div>' +
+          '  <div class="flex items-center justify-between">' +
+          '    <span class="font-bold text-slate-800">Template Code.gs Terproteksi:</span>' +
+          '    <button type="button" id="sec-btn-copy-codegs" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">Salin Template Code.gs</button>' +
+          '  </div>' +
+          '  <pre class="bg-slate-950 text-emerald-300 p-3.5 rounded-xl overflow-x-auto font-mono text-[11px] leading-relaxed max-h-72">' + U.escHtml(HARDENED_CODE_GS_TEMPLATE) + '</pre>' +
+          '</div>';
+      }
+
+      const tabBtnCls = function (t) {
+        return 'px-3 py-2 rounded-xl text-xs font-bold cursor-pointer transition ' +
+          (secModalTab === t ? 'bg-slate-900 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+      };
+
+      root.innerHTML =
+        '<div class="fixed inset-0 z-[55] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">' +
+        '  <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">' +
+        '    <div class="bg-gradient-to-r from-slate-950 via-emerald-950 to-slate-900 text-white px-6 py-4 flex items-center justify-between">' +
+        '      <div>' +
+        '        <h3 class="font-bold text-base">Pusat Keamanan Siber BADAK KGB (v' + SECURITY_CONFIG.VERSION + ')</h3>' +
+        '        <p class="text-xs text-emerald-300">Defense-in-Depth &bull; Pelindungan Data Pribadi ASN BRMP Banten</p>' +
+        '      </div>' +
+        '      <button type="button" id="sec-modal-close" class="text-white/70 hover:text-white font-bold text-xl px-2 cursor-pointer">&times;</button>' +
+        '    </div>' +
+        '    <div class="px-6 pt-4 pb-3 border-b border-slate-200 flex flex-wrap gap-2">' +
+        '      <button type="button" data-sec-tab="status" class="' + tabBtnCls('status') + '">Status &amp; Proteksi</button>' +
+        '      <button type="button" data-sec-tab="hash" class="' + tabBtnCls('hash') + '">Hash Admin (SHA-256)</button>' +
+        '      <button type="button" data-sec-tab="audit" class="' + tabBtnCls('audit') + '">Jejak Audit (' + logs.length + ')</button>' +
+        '      <button type="button" data-sec-tab="codegs" class="' + tabBtnCls('codegs') + '">Hardening Code.gs</button>' +
+        '    </div>' +
+        '    <div class="p-6 overflow-y-auto text-xs flex-1">' + tabBodyHtml + '</div>' +
+        '    <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">' +
+        '      <span>Sesi Admin terproteksi CSPRNG &bull; Auto-logout 15 menit idle</span>' +
+        '      <button type="button" id="sec-modal-close-footer" class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer">Tutup</button>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      bindSecurityModalEvents();
+    }
+
+    function bindSecurityModalEvents() {
+      const closeFn = function () {
+        secModalOpen = false;
+        pendingCachePurgeConfirm = false;
+        pendingAuditClearConfirm = false;
+        renderSecurityModal();
+      };
+
+      const closeTop = document.getElementById('sec-modal-close');
+      if (closeTop) closeTop.onclick = closeFn;
+      const closeFoot = document.getElementById('sec-modal-close-footer');
+      if (closeFoot) closeFoot.onclick = closeFn;
+
+      document.querySelectorAll('[data-sec-tab]').forEach(function (btn) {
+        btn.onclick = function () {
+          secModalTab = btn.getAttribute('data-sec-tab') || 'status';
+          pendingCachePurgeConfirm = false;
+          pendingAuditClearConfirm = false;
+          renderSecurityModal();
+        };
+      });
+
+      const detChk = document.getElementById('sec-toggle-deterrence');
+      if (detChk) {
+        detChk.onchange = function (e) {
+          prefs.deterrenceEnabled = Boolean(e.target.checked);
+          savePrefs();
+          writeAuditLog('PREFS_UPDATED', 'INFO', 'Mode deterrence non-admin diubah ke: ' + (prefs.deterrenceEnabled ? 'Aktif' : 'Nonaktif'));
+          renderSecurityModal();
+        };
+      }
+
+      const askPurge = document.getElementById('sec-ask-purge');
+      if (askPurge) {
+        askPurge.onclick = function () {
+          pendingCachePurgeConfirm = true;
+          renderSecurityModal();
+        };
+      }
+      const cancelPurge = document.getElementById('sec-cancel-purge');
+      if (cancelPurge) {
+        cancelPurge.onclick = function () {
+          pendingCachePurgeConfirm = false;
+          renderSecurityModal();
+        };
+      }
+      const confirmPurge = document.getElementById('sec-confirm-purge');
+      if (confirmPurge) {
+        confirmPurge.onclick = function () {
+          purgeLocalCache(true);
+          pendingCachePurgeConfirm = false;
+          writeAuditLog('CACHE_PURGED', 'INFO', 'Seluruh cache lokal browser & IndexedDB dihapus oleh Admin.');
+          renderSecurityModal();
+          KGB.showToast('Cache lokal History, Karpeg, dan IndexedDB berhasil dibersihkan.');
+        };
+      }
+
+      const genHashBtn = document.getElementById('sec-btn-gen-hash');
+      if (genHashBtn) {
+        genHashBtn.onclick = function () {
+          const inp = document.getElementById('sec-new-admin-pass');
+          const rawPw = inp ? String(inp.value || '').trim() : '';
+          if (rawPw.length < 8) {
+            KGB.showToast('Password Admin baru minimal 8 karakter (disarankan >= 12 karakter).', 'error');
+            return;
+          }
+          generatedStrengthInfo = evaluatePasswordStrength(rawPw);
+          sha256Hex(SECURITY_CONFIG.APP_SALT + ':' + rawPw).then(function (hex) {
+            generatedHashPreview = hex;
+            writeAuditLog('ADMIN_HASH_GENERATED', 'INFO', 'Hash SHA-256 password Admin baru dibuat.');
+            renderSecurityModal();
+          });
+        };
+      }
+
+      const copyHashBtn = document.getElementById('sec-btn-copy-hash');
+      if (copyHashBtn) {
+        copyHashBtn.onclick = function () {
+          copyTextSafe(generatedHashPreview, 'Hash SHA-256 berhasil disalin! Tempel ke ADMIN_PASSWORD_SHA256.');
+        };
+      }
+
+      const exportAuditBtn = document.getElementById('sec-btn-export-audit');
+      if (exportAuditBtn) {
+        exportAuditBtn.onclick = function () {
+          exportAuditLogsCsv();
+        };
+      }
+
+      const askClearAudit = document.getElementById('sec-ask-clear-audit');
+      if (askClearAudit) {
+        askClearAudit.onclick = function () {
+          pendingAuditClearConfirm = true;
+          renderSecurityModal();
+        };
+      }
+      const cancelClearAudit = document.getElementById('sec-cancel-clear-audit');
+      if (cancelClearAudit) {
+        cancelClearAudit.onclick = function () {
+          pendingAuditClearConfirm = false;
+          renderSecurityModal();
+        };
+      }
+      const confirmClearAudit = document.getElementById('sec-confirm-clear-audit');
+      if (confirmClearAudit) {
+        confirmClearAudit.onclick = function () {
+          clearAuditLogs();
+          pendingAuditClearConfirm = false;
+          renderSecurityModal();
+          KGB.showToast('Jejak audit lokal telah dibersihkan.');
+        };
+      }
+
+      const copyCodeGsBtn = document.getElementById('sec-btn-copy-codegs');
+      if (copyCodeGsBtn) {
+        copyCodeGsBtn.onclick = function () {
+          copyTextSafe(HARDENED_CODE_GS_TEMPLATE, 'Template Code.gs terproteksi berhasil disalin!');
+        };
+      }
+    }
+
+    // =========================================================================
+    // 16. REGISTRASI MODUL KE API RESMI window.BADAK_KGB.registerModule
+    // =========================================================================
+    function handlePostRenderSecurity(api) {
+      const auth = api.state.authSession;
+
+      // Tangkap keberhasilan login sah pada mode kompatibilitas awal sebelum cek tamper
+      if (!wasAuthenticated && auth && auth.isAuthenticated && (isProcessingLoginSubmit || Date.now() <= loginIntentUntil)) {
+        finalizeAuthorizedLogin(auth, false);
+      }
+
+      if (!verifySessionIntegrity()) return;
+
+      enforceTrustedWebhookAndLogo();
+      updatePrintBodyGuard();
+      applyUserWatermark();
+      attachUserFieldsetGuard();
+      injectAdminSecurityButton();
+    }
+
+    KGB.registerModule({
+      id: 'modul-keamanan-siber-badak-kgb',
+      onInit: function (api) {
+        freezeRegulationTables();
+        enforceTrustedWebhookAndLogo();
+        wrapGlobalFetch();
+        wrapPrintHandler();
+        updatePrintBodyGuard();
+        enhanceLoginScreenSecurity();
+
+        // Amankan modul-persistensi-history agar TIDAK menulis IndexedDB saat mode Pegawai (User)
+        (api.state.customModules || []).forEach(function (mod) {
+          if (mod && mod.id === 'modul-persistensi-history' && typeof mod.onAfterRender === 'function') {
+            const origModAfterRender = mod.onAfterRender;
+            mod.onAfterRender = function (a) {
+              if (!sessionProof || sessionProof.role !== 'admin') return;
+              return origModAfterRender.call(mod, a);
+            };
+          }
+        });
+
+        // Fallback hook pada BADAK_UI.render agar tetap sinkron meski ada render di luar jalur standar
+        if (window.BADAK_UI && typeof window.BADAK_UI.render === 'function' && !window.BADAK_UI.__secWrapped) {
+          const origRender = window.BADAK_UI.render;
+          window.BADAK_UI.render = function () {
+            const result = origRender.apply(this, arguments);
+            try {
+              if (KGB.state.authSession && KGB.state.authSession.isAuthenticated) {
+                handlePostRenderSecurity(KGB);
+              } else {
+                enhanceLoginScreenSecurity();
+              }
+            } catch (e) {}
+            return result;
+          };
+          window.BADAK_UI.__secWrapped = true;
+        }
+
+        // Pemeriksaan integritas & idle timeout berkala setiap 2 detik
+        setInterval(function () {
+          verifySessionIntegrity();
+          if (!sessionProof && getRemainingLockMs() > 0) {
+            enhanceLoginScreenSecurity();
+          }
+        }, 2000);
+      },
+
+      onAfterRender: function (api) {
+        handlePostRenderSecurity(api);
+      }
+    });
+  })();
+</script>
+
 </body>
 </html>
