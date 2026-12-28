@@ -6646,11 +6646,15 @@
 (function initBadakSuiteSsoReceiver() {
   'use strict';
 
-  // 1. WAJIB DIISI: URL Web App /exec dari Code.gs Zero-Trust v2.0 BADAK Dapeg
+  // Cegah eksekusi ganda bila skrip penerima SSO tidak sengaja tertempel dua kali
+  if (window.__BADAK_SSO_RECEIVER_ACTIVE__) return;
+  window.__BADAK_SSO_RECEIVER_ACTIVE__ = true;
+
+  // 1. WAJIB DIISI: URL Web App /exec dari Code.gs Zero-Trust v2.1 BADAK Dapeg
   var BADAK_DAPEG_GAS_URL = 'https://script.google.com/macros/s/AKfycbw-zQvO1J_zoGT6vtwgUDRy8j5ihHTKSaURajckfzQMic6KBq95fXW4kjC9ptB2YGE1cg/exec';
 
   // 2. Opsional: Nama aplikasi ini untuk ditampilkan pada layar verifikasi
-  var CURRENT_APP_NAME = 'BADAK KGB';
+  var CURRENT_APP_NAME = 'BADAK Suite';
 
   // 3. Keamanan: Blokir & hapus parameter ?nip= lama agar tidak bisa dibajak via URL
   var BLOCK_RAW_NIP_URL = true;
@@ -6665,323 +6669,51 @@
   // 5. Khusus BADAK KGB / aplikasi dengan "Password Akses" khusus (kode akses bersama):
   //    Isi password akses aplikasi tersebut di sini. Nilai ini HANYA dipakai otomatis
   //    SETELAH tiket One-Time SSO Token (?sso=...) terverifikasi valid oleh server BADAK Dapeg.
-  var APP_ACCESS_PASSWORD = '';
+  var APP_ACCESS_PASSWORD = 'nip';
 
   var hasSubmitted = false;
 
   // =========================================================================
-  // UI OVERLAY VERIFIKASI SSO (RINGAN, TANPA DEPENDENSI CSS EKSTERNAL)
+  // VERIFIKASI ONE-TIME SSO TOKEN KE SERVER BADAK DAPEG (Code.gs v2.1)
+  // Menggunakan XMLHttpRequest agar kebal terhadap override window.fetch di app tujuan
   // =========================================================================
-  function showSsoOverlay(title, subtitle, isError) {
-    var el = document.getElementById('badakSsoReceiverOverlay');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'badakSsoReceiverOverlay';
-      el.style.cssText =
-        'position:fixed;inset:0;z-index:99999;background:rgba(2,44,34,0.86);' +
-        'backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);' +
-        'display:flex;align-items:center;justify-content:center;padding:20px;' +
-        'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;';
-      document.body.appendChild(el);
-    }
-
-    var badgeBg = isError ? '#fee2e2' : '#d1fae5';
-    var badgeColor = isError ? '#b91c1c' : '#065f46';
-    var badgeText = isError ? 'VERIFIKASI SSO GAGAL' : 'ONE-TIME SSO TOKEN';
-    var spinnerHtml = isError
-      ? '<div style="width:42px;height:42px;border-radius:999px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:20px;font-weight:900;">!</div>'
-      : '<div style="width:36px;height:36px;border:3.5px solid #d1fae5;border-top-color:#047857;border-radius:999px;margin:0 auto 14px;animation:badakSsoSpin 0.8s linear infinite;"></div>';
-
-    el.innerHTML =
-      '<style>@keyframes badakSsoSpin{to{transform:rotate(360deg)}}</style>' +
-      '<div style="max-width:370px;width:100%;background:#ffffff;border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 24px 50px rgba(0,0,0,0.38);color:#0f172a;">' +
-      spinnerHtml +
-      '<div style="display:inline-block;padding:4px 10px;border-radius:999px;background:' + badgeBg + ';color:' + badgeColor + ';font-size:10px;font-weight:800;letter-spacing:0.05em;margin-bottom:8px;">' + badgeText + '</div>' +
-      '<div style="font-size:16px;font-weight:800;line-height:1.3;margin-bottom:6px;">' + escapeText(title) + '</div>' +
-      '<div style="font-size:12px;color:#475569;line-height:1.5;">' + escapeText(subtitle) + '</div>' +
-      (isError
-        ? '<button type="button" id="badakSsoOverlayCloseBtn" style="margin-top:16px;padding:9px 18px;border-radius:12px;border:none;background:#047857;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">Tutup &amp; Login Manual</button>'
-        : '') +
-      '</div>';
-
-    if (isError) {
-      var closeBtn = document.getElementById('badakSsoOverlayCloseBtn');
-      if (closeBtn) closeBtn.onclick = hideSsoOverlay;
-    }
+  function getShortUrlTag(url) {
+    var s = String(url || '').trim();
+    if (s.length <= 28) return s;
+    return '...' + s.slice(-24);
   }
 
-  function hideSsoOverlay() {
-    var el = document.getElementById('badakSsoReceiverOverlay');
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-  }
-
-  function escapeText(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  // =========================================================================
-  // DETEKSI & PENGISIAN FORM LOGIN OTOMATIS (VANILLA HTML & REACT)
-  // =========================================================================
-  function setInputValueSafely(inputEl, value) {
-    if (!inputEl) return;
-    try {
-      var descriptor = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
-      if (descriptor && typeof descriptor.set === 'function') {
-        descriptor.set.call(inputEl, value);
-      } else {
-        inputEl.value = value;
-      }
-    } catch (_) {
-      inputEl.value = value;
-    }
-    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-    inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  function isVisible(el) {
-    return Boolean(el && el.offsetParent !== null && !el.disabled);
-  }
-
-  // Baca petunjuk input dari placeholder, id, name, aria-label, serta teks <label> terkait
-  function getInputMeta(el) {
-    var parts = [
-      el.placeholder || '',
-      el.id || '',
-      el.name || '',
-      el.getAttribute('aria-label') || ''
-    ];
-    try {
-      if (el.id) {
-        var lbl = document.querySelector('label[for="' + el.id.replace(/"/g, '\\"') + '"]');
-        if (lbl && lbl.textContent) parts.push(lbl.textContent);
-      }
-      var wrapLbl = el.closest('label');
-      if (wrapLbl && wrapLbl.textContent) parts.push(wrapLbl.textContent);
-    } catch (_) {}
-    return parts.join(' ').toLowerCase();
-  }
-
-  function resolvePasswordValue(cleanNip) {
-    var fixedPwd = String(APP_ACCESS_PASSWORD || '').trim();
-    if (PASSWORD_MODE === 'fixed') return fixedPwd || cleanNip;
-    if (PASSWORD_MODE === 'pin6') return cleanNip.length >= 6 ? cleanNip.slice(-6) : cleanNip;
-    if (PASSWORD_MODE === 'nip') return cleanNip;
-    return fixedPwd || cleanNip;
-  }
-
-  function findLoginInputs() {
-    var inputs = Array.from(document.querySelectorAll('input')).filter(function (el) {
-      var t = String(el.type || 'text').toLowerCase();
-      return isVisible(el) && t !== 'hidden' && t !== 'checkbox' && t !== 'radio' && t !== 'submit' && t !== 'button';
-    });
-
-    // 1. Deteksi kolom Password / Password Akses / PIN terlebih dahulu
-    var passInput = inputs.find(function (el) {
-      return String(el.type || '').toLowerCase() === 'password';
-    }) || inputs.find(function (el) {
-      var meta = getInputMeta(el);
-      return meta.includes('password') || meta.includes('sandi') || meta.includes('akses') || meta.includes('passcode') || meta.includes('pin');
-    }) || null;
-
-    // 2. Deteksi kolom NIP (selain kolom password akses)
-    var nipInput = inputs.find(function (el) {
-      if (el === passInput) return false;
-      return getInputMeta(el).includes('nip');
-    }) || null;
-
-    // 3. Deteksi kolom Username / Nama / Akun
-    var userInput = inputs.find(function (el) {
-      if (el === nipInput || el === passInput) return false;
-      var meta = getInputMeta(el);
-      return meta.includes('user') || meta.includes('nama') || meta.includes('akun') || meta.includes('email');
-    }) || null;
-
-    // 4. Fallback hanya jika benar-benar 1 input biasa dan bukan kolom password
-    if (!nipInput && !userInput && !passInput && inputs.length === 1) {
-      nipInput = inputs[0];
-    }
-
-    return { nipInput: nipInput, userInput: userInput, passInput: passInput };
-  }
-
-  function findSubmitButton(refInput) {
-    var buttons = Array.from(document.querySelectorAll('button, input[type="submit"]')).filter(isVisible);
-    var matched =
-      buttons.find(function (btn) {
-        var txt = (btn.textContent || btn.value || '').toLowerCase();
-        return txt.includes('masuk pegawai');
-      }) ||
-      buttons.find(function (btn) {
-        var txt = (btn.textContent || btn.value || '').toLowerCase();
-        return (
-          txt.includes('masuk') ||
-          txt.includes('login') ||
-          txt.includes('akses') ||
-          txt.includes('buka') ||
-          txt.includes('verifikasi') ||
-          txt.includes('lanjut') ||
-          txt.includes('kirim') ||
-          txt.includes('submit') ||
-          txt.includes('konfirmasi') ||
-          txt.includes('cek')
-        );
-      }) ||
-      buttons.find(function (btn) { return btn.type === 'submit'; }) ||
-      null;
-
-    if (!matched && refInput && refInput.form) {
-      matched = Array.from(refInput.form.querySelectorAll('button, input[type="submit"]')).find(isVisible) || null;
-    }
-    return matched;
-  }
-
-  function triggerFormAction(btn, refInput) {
-    if (btn) {
-      btn.click();
-      return;
-    }
-    if (refInput && refInput.form) {
-      if (typeof refInput.form.requestSubmit === 'function') {
-        refInput.form.requestSubmit();
-      } else {
-        refInput.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      }
-      return;
-    }
-    if (refInput) {
-      refInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
-      refInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
-    }
-  }
-
-  function isAppSyncLikelyReady(attempt) {
-    var text = (document.body && document.body.textContent ? document.body.textContent : '').toLowerCase();
-    // Jika masih muncul layar sinkronisasi awal, tunggu sampai selesai (maks ~6 detik tunggu ekstra)
-    var stillLoading =
-      text.includes('menyinkronkan data') ||
-      text.includes('memuat data dari google');
-    if (stillLoading && attempt < 25) return false;
-    return true;
-  }
-
-  function autoSubmitLoginForm(userInfo) {
-    if (hasSubmitted) return;
-    var cleanNip = String(userInfo.nip || '').replace(/\D/g, '');
-    var cleanUser = String(userInfo.username || '').trim();
-    if (!cleanNip && !cleanUser) {
-      hideSsoOverlay();
-      return;
-    }
-
-    // Sediakan data global & event khusus bila aplikasi ingin memproses login langsung lewat JS
-    window.__BADAK_SSO_USER__ = {
-      nip: cleanNip,
-      username: cleanUser,
-      nama: userInfo.nama || '',
-      verifiedAt: Date.now()
-    };
-    try {
-      window.dispatchEvent(new CustomEvent('badak-sso-verified', { detail: window.__BADAK_SSO_USER__ }));
-    } catch (_) {}
-
-    var attempts = 0;
-    var maxAttempts = 60; // Menunggu hingga ~21 detik selama aplikasi memuat data
-
-    function pollAndLogin() {
-      if (hasSubmitted) return;
-      attempts++;
-
-      var fields = findLoginInputs();
-      var refInput = fields.passInput || fields.nipInput || fields.userInput;
-      var btn = findSubmitButton(refInput);
-      var hasField = Boolean(refInput);
-      var canTrigger = Boolean(btn || (refInput && refInput.form));
-
-      if (hasField && canTrigger && isAppSyncLikelyReady(attempts)) {
-        hasSubmitted = true;
-        var resolvedPass = resolvePasswordValue(cleanNip);
-        var wasPassOnlyGate = Boolean(fields.passInput && !fields.nipInput && !fields.userInput);
-
-        // Skenario A: Form login memakai Username + Password
-        if (fields.userInput && fields.passInput) {
-          setInputValueSafely(fields.userInput, cleanUser || cleanNip);
-          setInputValueSafely(fields.passInput, resolvedPass);
-        } else if (fields.nipInput && fields.passInput) {
-          // Skenario B: Form login memakai NIP + Password Akses / PIN
-          setInputValueSafely(fields.nipInput, cleanNip);
-          setInputValueSafely(fields.passInput, resolvedPass);
-        } else if (fields.passInput) {
-          // Skenario C: Layar gerbang 1 kolom "Password Akses" (mis. BADAK KGB)
-          setInputValueSafely(fields.passInput, resolvedPass);
-        } else if (fields.nipInput) {
-          // Skenario D: Form login 1 kolom NIP (BADAK Cuti, Dokumen Pegawai, KP)
-          setInputValueSafely(fields.nipInput, cleanNip);
-        }
-
-        setTimeout(function () {
-          try {
-            triggerFormAction(btn, refInput);
-          } catch (err) {
-            console.error('[BADAK SSO Receiver] Gagal submit login:', err);
-          }
-
-          // Jika tadi adalah layar gerbang "Password Akses" saja, cek apakah muncul form NIP langkah ke-2
-          if (wasPassOnlyGate && cleanNip) {
-            var step2Tries = 0;
-            var checkStep2 = function () {
-              step2Tries++;
-              if (!isVisible(fields.passInput)) {
-                var nextFields = findLoginInputs();
-                if (nextFields.nipInput && !nextFields.passInput) {
-                  setInputValueSafely(nextFields.nipInput, cleanNip);
-                  var nextBtn = findSubmitButton(nextFields.nipInput);
-                  setTimeout(function () {
-                    try { triggerFormAction(nextBtn, nextFields.nipInput); } catch (_) {}
-                    hideSsoOverlay();
-                  }, 220);
-                  return;
-                }
-                if (step2Tries >= 6) {
-                  hideSsoOverlay();
-                  return;
-                }
-              } else if (step2Tries >= 8) {
-                if (!APP_ACCESS_PASSWORD) {
-                  console.warn('[BADAK SSO Receiver] Layar Password Akses masih terbuka. Isi APP_ACCESS_PASSWORD atau ubah PASSWORD_MODE pada skrip penerima SSO di ' + CURRENT_APP_NAME + '.');
-                }
-                hideSsoOverlay();
-                return;
-              }
-              setTimeout(checkStep2, 300);
-            };
-            setTimeout(checkStep2, 450);
+  function postSsoPayloadDirect(url, payloadObj) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+        xhr.timeout = 20000;
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(xhr.responseText || '');
           } else {
-            setTimeout(hideSsoOverlay, 500);
+            reject(new Error('HTTP ' + xhr.status + ' dari server verifikasi (' + getShortUrlTag(url) + ').'));
           }
-        }, 250);
-        return;
+        };
+        xhr.onerror = function () {
+          reject(new Error('Gagal menghubungi server verifikasi (' + getShortUrlTag(url) + ').'));
+        };
+        xhr.ontimeout = function () {
+          reject(new Error('Waktu verifikasi SSO habis (timeout).'));
+        };
+        xhr.send(JSON.stringify(payloadObj));
+      } catch (err) {
+        reject(err);
       }
-
-      if (attempts < maxAttempts) {
-        setTimeout(pollAndLogin, 350);
-      } else {
-        // Kemungkinan pengguna sudah login sebelumnya di aplikasi ini
-        hideSsoOverlay();
-      }
-    }
-
-    pollAndLogin();
+    });
   }
 
-  // =========================================================================
-  // VERIFIKASI ONE-TIME SSO TOKEN KE SERVER BADAK DAPEG (Code.gs v2.0)
-  // =========================================================================
   function verifyTokenWithServer(ssoToken) {
-    if (!BADAK_DAPEG_GAS_URL || !/^https:\/\/script\.google\.com\/macros\/s\//i.test(BADAK_DAPEG_GAS_URL)) {
+    var targetUrl = String(BADAK_DAPEG_GAS_URL || '').trim();
+    if (!targetUrl || !/^https:\/\/script\.google\.com\/macros\/s\//i.test(targetUrl)) {
       showSsoOverlay(
         'Konfigurasi SSO Belum Lengkap',
         'Variabel BADAK_DAPEG_GAS_URL pada ' + CURRENT_APP_NAME + ' belum diisi URL /exec BADAK Dapeg.',
@@ -6996,20 +6728,18 @@
       false
     );
 
-    fetch(BADAK_DAPEG_GAS_URL.trim(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'verifySsoToken',
-        ssoToken: ssoToken
-      })
+    postSsoPayloadDirect(targetUrl, {
+      action: 'verifySsoToken',
+      ssoToken: ssoToken
     })
-      .then(function (res) { return res.text(); })
       .then(function (raw) {
         var data = null;
         try { data = JSON.parse(raw); } catch (_) {}
         if (!data || !data.ok || !data.nip) {
-          throw new Error((data && data.error) || 'Tiket SSO tidak valid, sudah kedaluwarsa (>60 detik), atau sudah pernah digunakan.');
+          throw new Error(
+            ((data && data.error) || 'Tiket SSO tidak valid, sudah kedaluwarsa (>60 detik), atau sudah pernah digunakan.') +
+            ' [Target: ' + getShortUrlTag(targetUrl) + ']'
+          );
         }
 
         showSsoOverlay(
