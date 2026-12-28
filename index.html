@@ -6652,10 +6652,10 @@
   window.__BADAK_SSO_RECEIVER_ACTIVE__ = true;
 
   // 1. WAJIB DIISI: URL Web App /exec dari Code.gs Zero-Trust v2.1 BADAK Dapeg
-  var BADAK_DAPEG_GAS_URL = '';
+  var BADAK_DAPEG_GAS_URL = 'https://script.google.com/macros/s/AKfycbw-zQvO1J_zoGT6vtwgUDRy8j5ihHTKSaURajckfzQMic6KBq95fXW4kjC9ptB2YGE1cg/exec';
 
   // 2. Opsional: Nama aplikasi ini untuk ditampilkan pada layar verifikasi
-  var CURRENT_APP_NAME = 'BADAK Suite';
+  var CURRENT_APP_NAME = 'BADAK KGB';
 
   // 3. Keamanan: Blokir & hapus parameter ?nip= lama agar tidak bisa dibajak via URL
   var BLOCK_RAW_NIP_URL = true;
@@ -6670,7 +6670,7 @@
 
   // 5. Kosongkan ('') untuk aplikasi yang login pakai NIP (seperti BADAK KGB).
   //    Isi hanya jika aplikasi memiliki kode/password akses bersama khusus.
-  var APP_ACCESS_PASSWORD = '';
+  var APP_ACCESS_PASSWORD = 'nip';
 
   var hasSubmitted = false;
 
